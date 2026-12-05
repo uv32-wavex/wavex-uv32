@@ -9313,6 +9313,25 @@ static void on_key(uint32_t k)
                 mdc_dirty = 0;
                 of_put(MDC_WORD, mdc_new);
             }
+	    {                                       /* leaving Settings: save now instead of waiting for the
+                                                         5 s idle timer (set_tick). The power switch just cuts
+                                                         the battery with no shutdown hook, so a setting changed
+                                                         here and not yet flushed is lost if the radio is turned
+                                                         off within that window -- reported on issue #3. Save
+                                                         immediately, but only if something actually changed, to
+                                                         keep the "don't wear the flash on every touch" intent
+                                                         set_tick already has for continuously-adjusted values. */
+                uint16_t w[SET_WORDS];
+                uint32_t i, changed = 0;
+                set_pack(w);
+                for (i = 0; i < SET_WORDS; i++)
+                    if (w[i] != set_saved[i])
+                        changed = 1;
+                if (changed) {
+                    set_save();
+                    set_quiet = 0;
+                }
+            }
             home_draw();
         }
         return;
