@@ -7960,7 +7960,7 @@ static void dt_key(uint32_t k)
 
 /* 8.5+: DTMF digits while the talk button is held. A 0-9 * # key pressed during a transmission sends its two tones for as
    long as the key is down (80 ms at least, 2 s at most) with the microphone muted, so voice does not smear the tones,
-   then the microphone comes back and the talk goes on. Same tone pairs and tone generators as the DTMF app. */
+   then the microphone comes back and the talk goes on. The tones also play in the speaker. Same tone pairs and tone generators as the DTMF app. */
 static void dtmf_ptt(uint32_t k)
 {
     static const uint16_t rowf[4] = { 7196, 7950, 8796, 9715 }, colf[3] = { 12482, 13793, 15249 };
@@ -7978,12 +7978,16 @@ static void dtmf_ptt(uint32_t k)
     rf_write(0x72, colf[c]);
     rf_write(0x70, 0xD3D3);
     rf_write(0x50, 0x3B20);                        /* tones out */
+    rf_write(0x47, (cp4819 ? 0x6040u : 0x6042u) | (3u << 8));   /* the tones in the speaker too (the chip's "beep" output) */
+    R32(GPIOC + BSRR) = SPK;
     do {
         delay_ms(10);
         ms += 10u;
     } while (ms < 2000u && (R16(GPIOA + IDR) & (1u << 10)) == 0 && (ms < 80u || scan() == k));   /* talk button and key still down */
     rf_write(0x50, 0xBB20);
     rf_write(0x70, 0x0000);
+    R32(GPIOC + BRR) = SPK;                        /* speaker off before the microphone is back, so it cannot be heard in it */
+    rf_audio(0);
     delay_ms(30);
     rf_write(0x30, 0xC1FE);                        /* microphone back, as tx_start set it up */
     rf_write(0x50, r50);
