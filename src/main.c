@@ -7958,6 +7958,38 @@ static void dt_key(uint32_t k)
     tx_stop();
 }
 
+/* 8.5+: DTMF digits while the talk button is held. A 0-9 * # key pressed during a transmission sends its two tones for as
+   long as the key is down (80 ms at least, 2 s at most) with the microphone muted, so voice does not smear the tones,
+   then the microphone comes back and the talk goes on. Same tone pairs and tone generators as the DTMF app. */
+static void dtmf_ptt(uint32_t k)
+{
+    static const uint16_t rowf[4] = { 7196, 7950, 8796, 9715 }, colf[3] = { 12482, 13793, 15249 };
+    uint32_t d = k < 20u ? digit_of[k] : 0xFFu, pos, rw, c, ms = 0, r50;
+    if (k == K_STAR) pos = 9;
+    else if (k == K_HASH) pos = 11;
+    else if (d == 0u) pos = 10;
+    else if (d <= 9u) pos = d - 1u;
+    else return;
+    r50 = rf_read(0x50);
+    rf_write(0x50, 0xBB20);                        /* transmit audio muted while switching, as roger_out does */
+    rf_write(0x30, 0xC3FA);                        /* microphone off; the tone generators feed the transmitter */
+    rw = udiv(pos, 3, &c);
+    rf_write(0x71, rowf[rw]);
+    rf_write(0x72, colf[c]);
+    rf_write(0x70, 0xD3D3);
+    rf_write(0x50, 0x3B20);                        /* tones out */
+    do {
+        delay_ms(10);
+        ms += 10u;
+    } while (ms < 2000u && (R16(GPIOA + IDR) & (1u << 10)) == 0 && (ms < 80u || scan() == k));   /* talk button and key still down */
+    rf_write(0x50, 0xBB20);
+    rf_write(0x70, 0x0000);
+    delay_ms(30);
+    rf_write(0x30, 0xC1FE);                        /* microphone back, as tx_start set it up */
+    rf_write(0x50, r50);
+    tx_scans += ms >> 4;                           /* the time counts towards the 3 minute limit */
+}
+
 /* ---- satellites: passes worked out by the loader page, shown and followed here ---------------------
    The page puts a table of coming passes into the image before loading (it finds it by "SATP").
    Each pass has nine samples from rise to set: direction, height above the horizon, and how fast the
@@ -10811,8 +10843,19 @@ void main_c(void)
             }
             if (sq_note && !--sq_note)            /* the squelch message goes, the name comes back */
                 draw_name();
-            if (txing || ptt) {                   /* nothing else happens while the button is held */
+            if (txing || ptt) {                   /* nothing else happens while the button is held... */
                 knob_turned = 0;
+                if (txing && ptt) {                /* ...except DTMF digits, sent with the microphone muted */
+                    static uint32_t dt_x;      /* the last key seen XOR K_NONE, so that 0 (a fresh start) means no key */
+                    uint32_t kk = scan();
+                    if (kk != (dt_x ^ K_NONE)) {
+                        dt_x = kk ^ K_NONE;
+                        if (kk != K_NONE && kk != K_MULTI) {
+                            dtmf_ptt(kk);
+                            dt_x = 0;
+                        }
+                    }
+                }
                 continue;
             }
             k = scan();
