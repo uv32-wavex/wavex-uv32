@@ -3786,6 +3786,8 @@ static void ab_switch(void)
 #define K_DOWN  17u
 #define K_P2    18u
 #define K_P1    19u
+#define K_KNOB_R 20u                               /* the knob on the Apps screen: one app on, as P2 was (not a key; never above 21) */
+#define K_KNOB_L 21u
 static const uint8_t digit_of[20] = {
     0xFF,0xFF,0xFF,0xFF, 3,6,9,0xFF, 2,5,8,0, 1,4,7,0xFF, 0xFF,0xFF,0xFF,0xFF
 };
@@ -8999,6 +9001,35 @@ static void apps_pick(uint32_t i)
         apps_draw();
 }
 
+static void apps_side(uint32_t right)              /* Left / Right arrow: along the row; past the edge, the next page, same row */
+{
+    uint32_t r, col, pages = udiv(NG + APG - 1u, APG, &r), page = app_page(app_i), pos, row, t;
+    if (app_i >= NG) {                             /* the dock: along its four; past the end, the next / previous page (wraps), */
+        r = app_i - NG;                            /* the dock itself stays: the first / last icon */
+        if (right ? r < 3u : r > 0u) {
+            apps_pick(NG + (right ? r + 1u : r - 1u));
+            return;
+        }
+        app_pg = right ? (page + 1u < pages ? page + 1u : 0) : (page ? page - 1u : pages - 1u);
+        app_i = NG + (right ? 0u : 3u);
+        apps_draw();
+        return;
+    }
+    pos = app_i - page * APG;
+    row = udiv(pos, 3, &col);
+    if (right && col < 2u && app_i + 1u < NG)
+        t = app_i + 1u;
+    else if (!right && col > 0u)
+        t = app_i - 1u;
+    else {                                         /* the edge: the next / previous page (wraps), same line, first / last column */
+        uint32_t np = right ? (page + 1u < pages ? page + 1u : 0) : (page ? page - 1u : pages - 1u);
+        t = np * APG + row * 3u + (right ? 0u : 2u);
+        if (t >= NG)                               /* no app there (a last page that is not full): the last app */
+            t = NG - 1u;
+    }
+    apps_pick(t);
+}
+
 static void apps_key(uint32_t k)
 {
     uint32_t page = app_page(app_i), d = k < 20u ? digit_of[k] : 0xFFu;
@@ -9013,25 +9044,31 @@ static void apps_key(uint32_t k)
         apps_launch(app_of(app_i));
     else if (k == K_BACK)
         home_draw();
-    else if (k == K_P2)
+    else if (k == K_KNOB_R)                        /* the knob: one app at a time, line by line, as before */
         apps_pick(app_i + 1u < NG + 4u ? app_i + 1u : 0);
-    else if (k == K_P1)
+    else if (k == K_KNOB_L)
         apps_pick(app_i ? app_i - 1u : NG + 3u);
+    else if (k == K_P2)
+        apps_side(1);
+    else if (k == K_P1)
+        apps_side(0);
     else if (k == K_DOWN && app_i < NG) {
         uint32_t r;
         udiv(app_i - page * APG, 3, &r);
         apps_pick(app_i + 3u < NG && app_page(app_i + 3u) == page ? app_i + 3u : NG + r);
-    } else if (k == K_DOWN)                        /* 8.2: down from the dock: the next page (wraps) */
-        apps_pick((page + 1u) * APG < NG ? (page + 1u) * APG : 0);
-    else if (k == K_UP && app_i < NG && app_i < page * APG + 3u)  /* 8.2: up from the top row: the page before (wraps) */
-        apps_pick(page ? (page - 1u) * APG : app_page(NG - 1u) * APG);
+    } else if (k == K_DOWN)                        /* down from the dock: nowhere (pages change with left / right) */
+        ;
+    else if (k == K_UP && app_i < NG && app_i < page * APG + 3u)  /* up from the top row: nowhere */
+        ;
     else if (k == K_UP) {
         if (app_i >= NG) {
             uint32_t c = app_i - NG > 2u ? 2u : app_i - NG, t = page * APG + 6u + c;
             while (t >= NG && t >= page * APG + 3u)
                 t -= 3u;
-            if (t < NG)
-                apps_pick(t);
+            if (t >= NG)                           /* nothing in that column on this page (a last page that is not full):
+                                                      up always leaves the dock, to the last app */
+                t = NG - 1u;
+            apps_pick(t);
         } else if (app_i >= page * APG + 3u)
             apps_pick(app_i - 3u);
     }
@@ -11084,7 +11121,7 @@ void main_c(void)
             if (in_menu == SCR_GPS || in_menu == SCR_RANGE || in_menu == SCR_TEXT || (in_menu == SCR_SAT && st_track))
                 ;
             else if (in_menu == SCR_APPS)
-                on_key(n > 0 ? K_P2 : K_P1);
+                on_key(n > 0 ? K_KNOB_R : K_KNOB_L);
             else if (in_menu > SCR_MENU)
                 on_key(n > 0 ? K_UP : K_DOWN);
             else if (in_menu) {
