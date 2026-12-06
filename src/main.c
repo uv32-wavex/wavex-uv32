@@ -10677,10 +10677,13 @@ static void listen(void)
         dw_hit = sq_seen(r) ? dw_hit + 1 : 0;
         if (dw_hit >= 2u) {                        /* a signal there: that side becomes the one in use */
             ab_switch();
+            t_bg_stop();                           /* the home-screen modem/DTMF listener is set up again for the new side */
             dw_hold = 150;
         } else if (++dw_cnt >= (sq_fac ? 6u : 4u)) {       /* the chip's decision takes a little longer to come */
             dw_phase = 0;
             rf_hop(rxf());
+            if (t_armed)
+                t_rx_restart();                    /* back on the main side: the modem FIFO starts clean, DTMF flag cleared */
             if (sq_fac)
                 sq_set(rxf());
             hi = lo = 0;
@@ -11331,10 +11334,11 @@ void main_c(void)
                         ps_wake();
                 }
             } else {
-            if (in_menu == SCR_HOME && !scanning && !dual && !ptt && !wx_ph) {
+            if (in_menu == SCR_HOME && !scanning && !ptt && !wx_ph) {
                 if (!t_armed)                      /* texts heard on home too: modem on the current frequency */
                     t_bg_arm();
-                t_poll();
+                if (!dw_phase)                     /* dual watch: not while the chip looks at the other side */
+                    t_poll();
             } else
                 t_bg_stop();
             if (++sub >= 10u) {
