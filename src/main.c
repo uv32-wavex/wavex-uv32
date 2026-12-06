@@ -3527,6 +3527,18 @@ static void tn_page_draw(void)
     text_c(&F_S8, 290, "back: Settings", C_DIM, C_BG);
 }
 
+/* The bottom line of Settings: the version, or a warning while the Caller ID row is selected and on.
+   Caller ID and TEXT share the radio chip's one FSK modem; with Caller ID on, the home screen listens for MDC1200
+   and texts are only received inside the TEXT app. */
+static void menu_foot(void)
+{
+    lcd_rect(0, 298, WIDTH, 22, C_BG);
+    if (menu_i == MI_CID && cid)
+        text_c(&F_S8, 300, "Disables Background Texts", C_ORNG, C_BG);
+    else
+        text_c(&F_S8, 300, "WaveX " FW_VER "  wavexradio.com", C_DIM, C_BG);
+}
+
 static void menu_draw(void)
 {
     if (bt_sub) {
@@ -3540,9 +3552,9 @@ static void menu_draw(void)
     status_top(0);
     text_c(&F_MED, 26, "Settings", C_TEXT, C_BG);
     rcard(16, MENU_Y, 208, MENU_ROWS * MENU_H, C_TILE);
-    text_c(&F_S8, 300, "WaveX " FW_VER "  wavexradio.com", C_DIM, C_BG);
     for (uint32_t i = 0; i < MI_COUNT; i++)
         menu_row(i);
+    menu_foot();
 }
 
 static void draw_all(void);
@@ -3567,6 +3579,7 @@ static void menu_move(uint32_t down)
     }
     menu_row(old);
     menu_row(menu_i);
+    menu_foot();
 }
 
 static void xf_backup(void);
@@ -3759,6 +3772,7 @@ static void menu_change(uint32_t more)
             menu_row(i);
     else
         menu_row(menu_i);
+    menu_foot();
 }
 
 /* Swap the side in use (A or B) with the other one. */
