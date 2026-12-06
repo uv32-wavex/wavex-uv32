@@ -7797,6 +7797,8 @@ static void ota_start(uint32_t len, uint32_t crc)
 {
     uint32_t np = (len + 1023u) >> 10, r, step = udiv(200u << 16, np, &r);
     uint32_t *d = (uint32_t *)OTA_RAM;
+    bl_wake();                                     /* the progress screen is there to be watched: light back on if the screen had gone dark
+                                                      (the update never returns to the loop that would switch it off again) */
     lcd_clear();
     text_c(&F_MED, 120, "Updating", C_TEXT, C_BG);
     text_c(&F_S8, 150, "over Bluetooth", C_DIM, C_BG);
