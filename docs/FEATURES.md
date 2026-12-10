@@ -92,7 +92,7 @@ Everything WaveX adds to the Baofeng UV-32, as of firmware 8.5f. Website: [wavex
 ## Transmit
 
 - Only while the talk button is held, only on: 144–148 MHz, 222–225 MHz (experimental), 420–450 MHz, GMRS 1–7 and 15–22, and the GMRS repeater inputs 467.550–467.725 MHz.
-- Low, Mid or High power (Settings → TX power) with the factory's default values; GMRS channels 1–7 always use Low. 3-minute limit per press; the screen counts down the time left.
+- Six power levels: 0.1W, 0.5W, 1W, 2.5W, 5W and 10W (Settings → TX power, or hold P2 to step through them). The level shows at the top left of the home screen. The values are approximate, measured on one radio: see [Transmit power levels](POWERLEVELS.md). 10W is as much as the radio gives on that band (5–8.5 W on the test radio). A channel list's own Low / Mid / High power means 1W / 2.5W / 10W. GMRS channels 1–7 and a low battery cap the power at 1W. The values were measured on a radio with the 4819 chip; 4829 radios use the same values, so if you can measure one, please report what you get. 3-minute limit per press; the screen counts down the time left.
 - Checked on the frequency actually transmitted (after offsets), so an offset can't take you out of band.
 
 ## Apps (OK on the home screen)

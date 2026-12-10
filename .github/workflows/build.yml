@@ -23,6 +23,8 @@ jobs:
           path: src/wavex-uv32.bin
       - name: Test POCSAG decoder
         run: cc -Wall -Wextra -Werror tests/test_pocsag_rx.c -o /tmp/test-pocsag && /tmp/test-pocsag
+      - name: Test power levels
+        run: cc -Wall -Wextra -Werror tests/test_power_levels.c -o /tmp/test-pl && /tmp/test-pl
       - name: Build pager variant
         env:
           WX_PAGER: 1
