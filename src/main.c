@@ -9145,7 +9145,7 @@ static uint32_t ap_frame(uint8_t *f)
 static uint32_t ap_send(void)
 {
     uint8_t f[96];
-    uint32_t n, save_f = freq, save_m = mode, r50;
+    uint32_t n, save_f = freq, save_m = mode, save_s = scanning, r50;   /* tx_start() ends a scan: it goes on afterwards */
     if (!ap_pos() || !ap_call)
         return 0;
     n = ap_frame(f);
@@ -9179,6 +9179,11 @@ static uint32_t ap_send(void)
     freq = save_f;
     mode = save_m;
     rf_tune();
+    if (save_s) {                                  /* a beacon sent during a scan: the scan goes on (up to 9.0 it stayed off) */
+        scanning = 1;
+        scan_hold = scan_wait = 0;
+        draw_status();
+    }
     ap_last = up_s;
     ap_sent++;
     return 1;
