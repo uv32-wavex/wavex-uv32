@@ -5930,7 +5930,7 @@ static void pm_new(void)
     tool_bar("PAC-MAN");
     pm_score = pm_dead = 0;
     pm_lives = 3;
-    pm_pace = 44;
+    pm_pace = 88;
     pm_level();
     pm_show();
 }
