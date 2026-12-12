@@ -8693,22 +8693,28 @@ static void t_key(uint32_t k)
     }
 }
 
-/* ---- DTMF keypad: each key sends its two tones for a fifth of a second -----------------------------
-   Experimental: the two tone generators (registers 0x70 to 0x72) as in the BK4819 family. */
-static char dt_sent[20];
+/* ---- DTMF keypad: compose a string, then send 120 ms tones with 80 ms spaces ----------------------- */
+static char dt_text[20];
 static uint32_t dt_n;
 
 static void dt_draw(void)
 {
+    uint32_t can_tx = tx_ok();
+    ln_clear(19);
+    ln_str(0, can_tx ? "Enter; OK sends" : "No transmit here");
+    text(&F_MED, 6, 70, ln, can_tx ? C_TEXT : C_RED, C_BG);
+    ln_clear(19);
+    ln_str(0, "DTMF string");
+    text(&F_MED, 10, 96, ln, C_TEXT, C_BG);
     ln_clear(19);
     for (uint32_t i = 0; i < dt_n; i++)
-        ln[i] = dt_sent[i];
-    text(&F_MED, 10, 110, ln, C_ACCENT, C_BG);
+        ln[i] = dt_text[i];
+    text(&F_MED, 10, 116, ln, C_ACCENT, C_BG);
     ln_clear(19);
     ln_str(0, "Heard ");
     for (uint32_t i = 0; i < dt_rn && i < 13u; i++)
         ln[6 + i] = dt_rx[i];
-    text(&F_MED, 10, 140, ln, C_GREEN, C_BG);
+    text(&F_MED, 10, 150, ln, C_GREEN, C_BG);
 }
 
 static void dt_open(void)
@@ -8718,11 +8724,8 @@ static void dt_open(void)
     in_menu = SCR_DTMF;
     tool_bar("DTMF");
     freq_line(tx_freq(), 40, C_CYAN);
-    ln_clear(21);
-    ln_str(0, tx_ok() ? "Keys send tones" : "No transmit here");
-    text(&F_MED, 6, 70, ln, tx_ok() ? C_TEXT : C_RED, C_BG);
-    hint(6, 284, "0-9 * #: send that tone");
-    hint(6, 301, "back: exit");
+    hint(6, 284, "0-9 * #: type; OK: send");
+    hint(6, 301, "P1 del  P2 clear  Back exit");
     dt_n = 0;
     dt_draw();
 }
@@ -8735,28 +8738,56 @@ static void dt_key(uint32_t k)
         tool_close();
         return;
     }
-    if (k == K_STAR) pos = 9;
-    else if (k == K_HASH) pos = 11;
-    else if (d == 0u) pos = 10;
-    else if (d <= 9u) pos = d - 1u;
-    else return;
-    if (!tx_ok())
+    if (k == K_P1) {
+        if (dt_n)
+            dt_n--;
+        dt_draw();
         return;
-    if (dt_n == 19u)
-        dt_n = 0;
-    dt_sent[dt_n++] = k == K_STAR ? '*' : k == K_HASH ? '#' : (char)('0' + d);
-    dt_draw();
-    tx_start();
-    {
-        uint32_t c, rw = udiv(pos, 3, &c);
-        rf_write(0x71, rowf[rw]);
-        rf_write(0x72, colf[c]);
     }
-    rf_write(0x70, 0xD3D3);
-    delay_ms(200);
-    rf_write(0x70, 0x0000);
-    delay_ms(40);
-    tx_stop();
+    if (k == K_P2) {
+        dt_n = 0;
+        dt_draw();
+        return;
+    }
+    if (k == K_OK) {
+        if (!dt_n || !tx_ok())
+            return;
+        tx_start();
+        for (uint32_t i = 0; i < dt_n; i++) {
+            uint32_t c, rw;
+            if (dt_text[i] == '*')
+                pos = 9u;
+            else if (dt_text[i] == '#')
+                pos = 11u;
+            else if (dt_text[i] == '0')
+                pos = 10u;
+            else
+                pos = (uint32_t)(dt_text[i] - '1');
+            rw = udiv(pos, 3, &c);
+            rf_write(0x71, rowf[rw]);
+            rf_write(0x72, colf[c]);
+            rf_write(0x70, 0xD3D3);
+            delay_ms(120);
+            rf_write(0x70, 0x0000);
+            if (i + 1u < dt_n)
+                delay_ms(80);
+        }
+        tx_stop();
+        dt_draw();
+        return;
+    }
+    if (dt_n >= sizeof dt_text - 1u)
+        return;
+    if (k == K_STAR)
+        dt_text[dt_n] = '*';
+    else if (k == K_HASH)
+        dt_text[dt_n] = '#';
+    else if (d <= 9u)
+        dt_text[dt_n] = (char)('0' + d);
+    else
+        return;
+    dt_n++;
+    dt_draw();
 }
 
 /* 8.5+: DTMF digits while the talk button is held. A 0-9 * # key pressed during a transmission sends its two tones for as
