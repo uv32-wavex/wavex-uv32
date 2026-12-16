@@ -1956,8 +1956,9 @@ static void fm_off(void)
 #define Y_NAME  (theme == THEME_AU_LIGHT ? 62u : 38u)   /* 8.5c: AU Light swaps the name and frequency lines (#11) */
 #define Y_FREQ  (theme == THEME_AU_LIGHT ? 38u : 62u)
 #define Y_CHIP  112u
-#define Y_METER 150u
-#define Y_INFO  172u
+#define Y_POWER 140u
+#define Y_METER 158u
+#define Y_INFO  180u
 #define Y_RX    196u
 
 #include "fontfrq.h"
@@ -1991,6 +1992,16 @@ static uint32_t slen(const char *p)
     while (p[n])
         n++;
     return n;
+}
+
+static uint32_t tx_power_setting(uint32_t mp)
+{
+    return mp & 3u ? (mp & 3u) - 1u : txp;
+}
+
+static const char *tx_power_label(uint32_t level)
+{
+    return level == 0u ? "TX LOW" : level == 1u ? "TX MID" : "TX HIGH";
 }
 
 static void batt_icon(void)
@@ -2187,6 +2198,8 @@ static void draw_status(void)
         x = pill(x, klock ? "LOCK" : scanning ? "SCAN" : rev ? "REV" : dual ? "DUAL" : ab ? "B" : "A",
                  klock ? C_RED : scanning ? C_GREEN : rev ? C_ORNG : dual ? C_GREEN : C_GROUP);
     }
+    lcd_rect(14, Y_POWER, 72, 18, C_TILE);
+    text(&F_S8, 18, Y_POWER, tx_power_label(tx_power_setting(ch_mp)), C_DIM, C_TILE);
 }
 
 /* The saved channel on (or within 1.25 kHz of) frequency f, plus one; 0 if none. GMRS beats FRS. */
@@ -2641,7 +2654,8 @@ static void draw_rx(void)
 /* The other side, small, at the bottom: "B 146.520 2M CALL". */
 static void draw_other(void)
 {
-    uint32_t r, f = other.mode == M_CH ? CH(other.ch).f : other.freq, mhz;
+    uint32_t r, mp = other.mode == M_CH ? CH(other.ch).mp : 0u;
+    uint32_t f = other.mode == M_CH ? CH(other.ch).f : other.freq, mhz;
     if (in_menu)
         return;
     rcard(6, 204, 228, 72, C_TILE);
@@ -2655,6 +2669,7 @@ static void draw_other(void)
     ln[18] = 0;
     text(&F_MED, 18, 227, ln, C_TEXT, C_TILE);
     text(&F_S8, 18, 252, other.mode == M_CH && CH(other.ch).tone ? "FM  TONE" : "FM", C_DIM, C_TILE);
+    text(&F_S8, 166, 252, tx_power_label(tx_power_setting(mp)), C_DIM, C_TILE);
 }
 
 static void draw_gps_home(void);
@@ -2776,6 +2791,8 @@ static void side_act(uint32_t a)
             txp = (ch_mp & 3u) - 1u;
         txp = txp < 2u ? txp + 1u : 0;
         ch_mp &= ~3u;                              /* 8.6: the choice wins over the channel's stored power until the next channel (#32) */
+        draw_status();
+        draw_other();
         note(txp == 0 ? "TX power Low" : txp == 1 ? "TX power Mid" : "TX power High");
     } else if (a == 0x87u) {                       /* 9.0e: channels <-> VFO (out of FM broadcast: back to where it was) */
         scanning = 0;
@@ -2838,8 +2855,11 @@ static void set_mode(uint32_t m)
     if (m == M_FM)
         fm_on();
     else {
-        if (m == M_CH)
+        ch_mp = 0;
+        if (m == M_CH) {
             freq = CH(ch).f;
+            ch_mp = CH(ch).mp;
+        }
         rf_tune();
     }
     draw_all();
