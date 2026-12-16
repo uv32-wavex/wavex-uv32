@@ -389,6 +389,7 @@ Both keep going when you leave. The timer rings on any screen; any key stops it.
 Short messages between radios running WaveX, on the frequency you are on. Bubbles show delivered or "Not Delivered"; it tries up to 8 times.
 
 - <kbd>2</kbd>-<kbd>9</kbd>: letters, as on a phone keypad (press again for the next letter).
+- <kbd>1</kbd>: punctuation, <kbd>1</kbd>, and <kbd>@</kbd> (press again to cycle).
 - <kbd>&#35;</kbd>: delete a letter. <kbd>P1</kbd>: clear.
 - <kbd>OK</kbd>: send. With nothing typed, <kbd>OK</kbd> sends your position; the other radios show how far and which way.
 - <kbd>&&#35;42;</kbd>: send a PING.

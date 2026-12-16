@@ -7435,7 +7435,7 @@ static uint32_t t_clen, t_tapkey, t_tapi, t_tapleft, t_now, t_me, t_nextid, t_ou
     t_can_tx, t_pings, t_note_left, t_armed, t_self, t_ntx, t_ndone, t_nsync, t_nok, t_nbad, t_say_due, t_say_slot;
 #define tx_plain tx_plain_
 static const char *t_note;
-static const char t_taps[10][8] = { " 0", ".,?!-/1", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8", "WXYZ9" };
+static const char t_taps[10][9] = { " 0", ".,?!-/1@", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8", "WXYZ9" };
 
 /* Messages, iPhone style: received in grey on the left, sent in blue on the right, "Delivered" under the
    newest one sent, "Not Delivered" in red under any that failed. Newest at the bottom. */
