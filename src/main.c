@@ -643,6 +643,12 @@ static uint32_t batt_bar(void)
     return v > 20u ? 20u : v;
 }
 
+static uint32_t batt_percent(void)
+{
+    uint32_t r, v = batt > 135u ? batt - 135u : 0;
+    return v >= 37u ? 100u : udiv(v * 100u, 37u, &r);
+}
+
 __attribute__((unused)) static uint32_t batt_tenths(void)                 /* volts x 10 */
 {
     return (batt * 84u * 377u) >> 16;             /* x 84 / 174 */
@@ -1990,13 +1996,32 @@ static uint32_t slen(const char *p)
 static void batt_icon(void)
 {
     uint32_t w = batt_bar();
-    uint32_t x = theme == THEME_AU_LIGHT ? 148u : 204u;
+    uint32_t x = theme == THEME_AU_LIGHT ? 122u : 181u;
     uint32_t ink = theme == THEME_AU_LIGHT ? 0xFFFFu : C_TEXT;
+    uint32_t p = batt_percent(), r;
+    char percent[5];
     lcd_rect(x, 5, 23, 12, ink);
     lcd_rect(x + 23u, 8, 2, 6, ink);
     lcd_rect(x + 1u, 6, 21, 10, C_BAR);
     if (batt)
         lcd_rect(x + 2u, 7, w > 19u ? 19u : w, 8, w > 5u ? ink : C_RED);
+    if (!batt) {
+        percent[0] = ' ';
+        percent[1] = '-';
+        percent[2] = '-';
+    } else if (p >= 100u) {
+        percent[0] = '1';
+        percent[1] = '0';
+        percent[2] = '0';
+    } else {
+        uint32_t tens = udiv(p, 10u, &r);
+        percent[0] = ' ';
+        percent[1] = tens ? (char)('0' + tens) : ' ';
+        percent[2] = (char)('0' + r);
+    }
+    percent[3] = '%';
+    percent[4] = 0;
+    text(&F_S8, theme == THEME_AU_LIGHT ? 147u : 206u, 2, percent, ink, C_BAR);
 }
 
 static uint32_t g_fix;
@@ -2006,7 +2031,7 @@ static uint32_t s_level(void);
 static void draw_bars(uint32_t level)              /* four signal bars in the status bar */
 {
     for (uint32_t i = 0; i < 4; i++)
-        lcd_rect((theme == THEME_AU_LIGHT ? 124u : 180u) + i * 5u, 13 - i * 2u, 3, 4 + i * 2u, level > i * 3u ? (theme == THEME_AU_LIGHT ? 0xFFFFu : C_TEXT) : C_SEG);
+        lcd_rect((theme == THEME_AU_LIGHT ? 103u : 163u) + i * 5u, 13 - i * 2u, 3, 4 + i * 2u, level > i * 3u ? (theme == THEME_AU_LIGHT ? 0xFFFFu : C_TEXT) : C_SEG);
 }
 
 static uint32_t bt_on, bt_link, nb_left;           /* Bluetooth setting / phone connected; message banner time */
@@ -2093,9 +2118,9 @@ static void status_top(uint32_t level)          /* time left; percent, signal, b
     char b[10];
     if (theme == THEME_AU_LIGHT) {
         lcd_rect(0, 0, WIDTH, 22, C_BAR);
-        gps_status_pin(88);
+        gps_status_pin(70);
         if (bt_on)
-            bt_rune(105, 5, 1, bt_link ? 0x5DFFu : 0xAD55u);
+            bt_rune(87, 5, 1, bt_link ? 0x5DFFu : 0xAD55u);
         batt_icon();
         draw_bars(level);
         light_clock();
@@ -2139,7 +2164,7 @@ static void draw_status(void)
         return;
     status_top(mode == M_FM ? 0 : s_level());
     if (theme != THEME_AU_LIGHT)
-        gps_status_pin(160);
+        gps_status_pin(153);
     /* the pills inside the card: mode, squelch, scan / dual / side */
     lcd_rect(14, Y_CHIP, 214, 28, C_TILE);
     ln_clear(21);
