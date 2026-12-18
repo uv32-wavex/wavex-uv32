@@ -103,6 +103,10 @@ python3 gen_chans.py                 # only if you edited channels.csv
 sh build.sh                          # -> wavex-uv32.bin
 ```
 
+Opt-in builds (all off by default): `WX_PAGER=1 sh build.sh` adds the POCSAG pager, `WX_AU_CB=1` the Australian UHF CB channels, and `WX_DITDAH=1` DitDah, Morse send and read (see [docs/FEATURES.md](docs/FEATURES.md#ditdah-experimental)). The pager and DitDah each take the place of Tetris and Pac-Man to fit the radio, so they cannot be combined.
+
+To try a build without touching the released flasher, `python3 devtools/mk_flasher.py` builds the firmware and writes `flasher-<branch>.html`: a copy of `index.html` with your image in it and the branch name in the title (`index.html` itself is not changed, and `flasher-*.html` is ignored by git). Opt-in builds work too, for example `WX_DITDAH=1 python3 devtools/mk_flasher.py`; `--bin FILE` uses a binary you already built. Flashing is one-way, like the real flasher.
+
 The build is reproducible: with clang 18 (the one in Ubuntu 24.04), `src/` builds byte-for-byte into `firmware/wavex-uv32-9.0.bin`. GitHub Actions builds every push and compares the result with that file.
 
 How it fits: plain C, no libraries, no hardware divide (Cortex-M0), `clang -Oz`, linked at `0x08001000` behind the factory loader. Every radio-chip register sequence was worked out by reading what the factory program writes; see **[docs/HARDWARE.md](docs/HARDWARE.md)**.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **DitDah, opt-in and experimental:** build with `WX_DITDAH=1 sh src/build.sh`. Type a message on the keypad and send it as Morse on the frequency in use, and read Morse that comes in (700 Hz tone, decoded at 5 and 10 wpm). It takes the pager's place in the app grid, and Tetris and Pac-Man are left out of that build to make room, so it cannot be combined with `WX_PAGER=1`. Details in docs/FEATURES.md.
+- The Morse table now lives in `src/morse.h`, shared by the Morse practice tool and DitDah. Morse practice behaves as before.
+- If a strong signal breaks the squelch and then drops away, the radio chip's receive gain is set again at once instead of staying low until the next power-off.
+- **`devtools/mk_flasher.py`:** makes a flasher page for the branch you are on (`flasher-<branch>.html`) from a fresh build or a given binary, without changing `index.html`. The page's title carries the branch name. Generated pages are ignored by git.
+
 ## 9.0
 - **The two side buttons have changed places.** The top one (the first under the talk button) now switches channels and VFO, and opens the channel menu when held. The lower one turns the FM radio on and off. A button you gave another job in Studio keeps that job, and Studio has a new job, Channels / VFO, if you want the switch back on the lower button.
 - **DCS fixed, sending and receiving (#70, #44).**
