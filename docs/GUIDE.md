@@ -23,7 +23,7 @@ The numbers on the photo match the table. "Press" is a short press on the home s
 | 5 <kbd>Back</kbd> | On the VFO: the next tuning step. While typing: deletes. While scanning: leaves this channel out of the scan. | Reverse on or off (listen on the repeater's input). |
 | 6 <kbd>Up</kbd>  7 <kbd>Down</kbd> | The next or previous channel, or one step on the VFO. FM radio: 0.1 MHz. While scanning: on to the next one. | Keeps going. |
 | 8 <kbd>P1</kbd> | Squelch down. FM radio: seek down. | Dual watch on or off. |
-| 9 <kbd>P2</kbd> | Squelch up. FM radio: seek up. | Transmit power: Low, Mid, High. |
+| 9 <kbd>P2</kbd> | Squelch up. FM radio: seek up. | Transmit power: 0.1W, 0.5W, 1W, 2.5W, 5W, Max. |
 | 10 <kbd>0</kbd>-<kbd>9</kbd> | Type a frequency (VFO) or a channel number (channels). | - |
 | 11 <kbd>&&#35;42;</kbd> | Swap sides A and B. | Lock or unlock the keys. |
 | 12 <kbd>&#35;</kbd> | Scan on or off. FM radio: scan for stations. | The repeater offset screen. |
@@ -74,7 +74,7 @@ The holds of <kbd>&#35;</kbd>, <kbd>Back</kbd>, <kbd>P1</kbd> and <kbd>P2</kbd> 
 | Change the squelch | <kbd>P1</kbd> lower, <kbd>P2</kbd> higher. |
 | Monitor (open the squelch) | Hold the lower side key (MON); again to stop. Or Settings \> Monitor = On. |
 | Lock the keys | Hold <kbd>&&#35;42;</kbd>. Hold it again to unlock. |
-| Change transmit power | Hold <kbd>P2</kbd>: Low, Mid, High. Or Settings \> TX power. |
+| Change transmit power | Hold <kbd>P2</kbd>: 0.1W, 0.5W, 1W, 2.5W, 5W, Max. Or Settings \> TX power. |
 | Listen to FM broadcast radio | Press the lower side key. Press it again to leave. |
 | Open the apps | <kbd>OK</kbd>. |
 | Open Settings | <kbd>OK</kbd>, then <kbd>Down</kbd> to the row of four icons at the bottom, <kbd>P2</kbd> to the gear (SETUP), <kbd>OK</kbd>. |
@@ -186,7 +186,7 @@ Hold <kbd>PTT</kbd> and talk; let go to listen. The name line turns red and show
 
 > You need the licence for the band you transmit on: an amateur licence for the ham bands, a GMRS licence for GMRS.
 
-- **Power**: hold <kbd>P2</kbd> or Settings \> TX power: Low, Mid, High. GMRS 1-7 always use Low, and so does a nearly empty battery.
+- **Power**: hold <kbd>P2</kbd> or Settings \> TX power: 0.1W, 0.5W, 1W, 2.5W, 5W, Max. The level shows at the right of the name line on the home screen. Max is the radio's factory High. GMRS 1-7 stay at 1W or below, and so does a nearly empty battery.
 - **Repeater offset**: hold <kbd>&#35;</kbd>. Type the offset in kHz (600, 5000), <kbd>Up</kbd> = +, <kbd>Down</kbd> = -, <kbd>OK</kbd> saves, <kbd>&#35;</kbd> goes back to the list's value (on the VFO: automatic), <kbd>Back</kbd> deletes a digit or leaves. The screen shows the receive and transmit frequency. Each channel keeps its own offset; on the VFO, with nothing typed, the band plan sets it (2 m: 600 kHz, 440-445 MHz: +5 MHz).
 - **CTCSS and DCS on the VFO**: Settings \> CTCSS or DCS. Receive (the squelch opens only for that tone or code) and Transmit are separate rows. <kbd>OK</kbd>, <kbd>P1</kbd> and <kbd>P2</kbd> change, <kbd>&#35;</kbd> turns it off, digits type it: <kbd>8</kbd><kbd>8</kbd><kbd>5</kbd> is 88.5, <kbd>1</kbd><kbd>0</kbd><kbd>0</kbd><kbd>0</kbd> is 100.0, a DCS code by its three digits. On the DCS page <kbd>&&#35;42;</kbd> switches normal and inverted codes. A channel uses its own tone or code; **Ch squelch** says whether channels listen for theirs. **Auto detect** measures the tone a repeater sends.
 - **1750 Hz**: Settings \> 1750 Hz = On sends a half-second 1750 Hz tone at the start of each transmission.
@@ -453,7 +453,7 @@ In a group, <kbd>Up</kbd> / <kbd>Down</kbd> (or the knob) pick a row; <kbd>OK</k
 | Monitor | On: the squelch stays open. |
 | Size | Normal or Large text. |
 | Colour | The colour theme: Cyan, Green, Yellow, White, Blue, AU Light, or Studio when you sent one. |
-| TX power | Low, Mid, High. |
+| TX power | 0.1W, 0.5W, 1W, 2.5W, 5W, Max. |
 | GPS | App only (on while a GPS app is open) or Always. |
 | Zone | Your time zone (US zones switch daylight saving by themselves). |
 | Units | mi and mph, or km and km/h: the GPS line, the GPS app, repeaters nearby, waypoints, positions in messages. |

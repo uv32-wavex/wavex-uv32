@@ -1058,6 +1058,7 @@ static void hw_release(void);
    POS_WORD (four words: latitude + 54000000, longitude + 108000000, high half first; 0xFFFF = none). */
 #define POS_WORD 232u
 #define LOCK_WORD 236u                             /* 8.5e (#21): 1 = keys locked */
+#define PWR_WORD 237u                              /* TX power level + 1 (1-6); else from the old Low / Mid / High */
 static void of_put(uint32_t i, uint32_t v);
 static int32_t pos_lat, pos_lon;
 static uint8_t pos_man;
@@ -1095,7 +1096,7 @@ static void bl_wake(void)
     }
 }
 static struct { uint32_t f, t; uint16_t level; } act[8];
-static uint32_t txing, tx_scans, tx_spent, ptt_low, before_fm, in_menu, menu_i, theme, ab, txp;
+static uint32_t txing, tx_scans, tx_spent, ptt_low, before_fm, in_menu, menu_i, theme, ab, txp, pwr;   /* pwr = the level (0-5, PWR_WORD); txp = the old Low / Mid / High, read once on the first start */
 /* 7.1 */
 static uint32_t saver_off, ps_idle, ps_sleep, ps_win, ps_skip, ps_looked;     /* battery saver: see ps_step() */
 static uint32_t scan_grp, klock, rev;              /* scan group (Settings > Scan), keys locked, reverse */
@@ -1234,14 +1235,9 @@ static const uint16_t themes[] = { 0x2EB7, 0x262B, 0xFE62, 0xF7BE, 0x3C1E };
 
 #define TXLED     (1u << 6)                       /* PC6: red lamp */
 #define TX_LIMIT  11250u                          /* key scans of 16 ms: 3 minutes */
-/* Register 0x36 for low / mid / high power: bias in the top byte, gain below. 9.0: each radio's own factory
-   power table is read from its memory chip (pa_reg), so it transmits the power it does on stock firmware.
-   These are the values the factory program itself uses for a radio without calibration data (bias 100 / 150 /
-   200, gain D7 for low and FF above): they are used only when that table can't be read. */
-#define PA_LOW    0x64D7u
-#define PA_MID_V  0x96FFu
-#define PA_MID_U  0x96FFu
-#define PA_HIGH   0xC8FFu
+/* Register 0x36 for the six power levels (0.1W to Max), per band: see power_levels.h. Measured on one radio, then
+   moved by each radio's own factory power table (tx_level_reg); Max is the factory High. */
+#include "power_levels.h"
 static uint8_t cal_mic, cal_dcs, cal_ok;           /* 9.0: this radio's own factory calibration (memory chip 0xF210, 0xF212; 0 = none);
                                                       cal_ok: its power table at 0xF000 looks like one */
 static uint8_t beep_m, dcs_inv;                    /* 9.0: Settings > Beep (bit 0 keys, bit 1 talk permit); Settings > DCS TX: 1 = inverted */
@@ -1302,30 +1298,31 @@ static uint32_t au_cb_emergency_tx(uint32_t f)
 #endif
 }
 
-/* The power level really used: the setting, except on GMRS channels 1-7 (462.5625 to 462.7125, the ones
-   between the 25 kHz channels), which the GMRS rules limit to 5 W of radiated power: those stay on low.
-   A nearly empty battery stays on low too. */
-static uint32_t tx_level(uint32_t f)
+/* The power level really used (0-5, see power_levels.h): the setting, except on GMRS channels 1-7 (462.5625 to
+   462.7125, the ones between the 25 kHz channels), which the GMRS rules limit to 5 W of radiated power: those
+   stay at 1W or below. A nearly empty battery stays at 1W or below too. */
+static uint32_t pwr_set(void)                      /* the level chosen here: the channel's own power, if its list gave one,
+                                                      until P2 or Settings changes it (8.6, #32); else the setting */
 {
-    if (au_cb_tx(f)) return 0;
-    uint32_t r = 0;
+    return mode == M_CH && (ch_mp & 3u) ? pl_from_old((ch_mp & 3u) - 1u) : pwr;
+}
+static uint32_t tx_level(uint32_t f)               /* the level asked for at f (the factory High may still make it Max) */
+{
+    uint32_t r = 0, l = pwr_set();
     if (f >= 46255000u && f <= 46272500u)
         udiv(f - 46255000u, 2500, &r);
-    if (r || (batt && batt_bar() < 4u))
-        return 0;
-    return mode == M_CH && (ch_mp & 3u) ? (ch_mp & 3u) - 1u : txp;   /* the channel's own power, if its list gave one (8.6: until P2 or Settings changes it, #32) */
+    return au_cb_tx(f) || r || (batt && batt_bar() < 4u) ? pl_cap(l) : l;
 }
 static uint32_t tx_lvl;                            /* the level this transmission started with (for the screen) */
 static void *xr(uint32_t addr, uint32_t n, uint32_t slot);
 static uint32_t xf_dead;
-/* 9.0: register 0x36 from this radio's own factory power table, as the factory reads it (routine 0x0800F1B4):
-   memory chip 0xF000 + 16 x (row), row = band + 4 x level (level 0 high, 1 mid, 2 low; band 0 UHF, 1 VHF,
-   2 200-260 MHz), entry (MHz - 400) / 10, (MHz - 130) / 3, (MHz - 200) / 5; gain FF for high and mid, D7 for
-   low. A byte the factory could not have written (an empty or wiped chip) leaves the built-in values. */
-static uint32_t pa_reg(uint32_t f)
+/* The level really used at f, and register 0x36 for it in *reg. 9.0: this radio's own factory power table, as the
+   factory reads it (routine 0x0800F1B4): memory chip 0xF000 + 16 x (row), row = band + 4 x level (level 0 high,
+   1 mid, 2 low; band 0 UHF, 1 VHF, 2 200-260 MHz), entry (MHz - 400) / 10, (MHz - 130) / 3, (MHz - 200) / 5.
+   pl_cal() builds the six levels on its Low and High; an empty or wiped chip leaves the measured values. */
+static uint32_t tx_level_reg(uint32_t f, uint32_t *reg)
 {
-    uint32_t p = tx_lvl = tx_level(f);
-    uint32_t r, mhz = udiv(f, 100000, &r), b, i, v;
+    uint32_t l = tx_level(f), r, mhz = udiv(f, 100000, &r), b, i, lo = 0, hi = 0;
     if (f < 19000000u)
         b = 1, i = mhz > 130u ? udiv(mhz - 130u, 3, &r) : 0;
     else if (f < 33000000u)
@@ -1334,12 +1331,25 @@ static uint32_t pa_reg(uint32_t f)
         b = 0, i = mhz > 400u ? udiv(mhz - 400u, 10, &r) : 0;
     if (i > (b == 1u ? 15u : 12u))
         i = b == 1u ? 15u : 12u;
-    if (cal_ok) {                                  /* checked at start-up (chx_init): high >= mid >= low on 2 m and 70 cm */
-        v = *(uint8_t *)xr(0xF000u + ((p == 2u ? 0u : p == 1u ? 4u : 8u) + b) * 16u + i, 1, 3);
-        if (v >= 0x20u && v < 0xFFu && !xf_dead)
-            return (v << 8) | (p ? 0xFFu : 0xD7u);
+    if (cal_ok && !xf_dead) {                      /* checked at start-up (chx_init): high >= mid >= low on 2 m and 70 cm */
+        hi = *(uint8_t *)xr(0xF000u + b * 16u + i, 1, 3);
+        lo = *(uint8_t *)xr(0xF080u + b * 16u + i, 1, 3);
+        if (hi < 0x20u || hi == 0xFFu || lo < 0x20u || lo == 0xFFu)   /* a byte the factory could not have written */
+            hi = lo = 0;
     }
-    return p == 0 ? PA_LOW : p == 1 ? (f < 30000000u ? PA_MID_V : PA_MID_U) : PA_HIGH;
+    *reg = pl_cal(l, f, lo, hi);
+    return (*reg & 0xFFu) == 0xFFu ? PL_MAX : l;   /* Max where the level would reach the factory High */
+}
+static uint32_t pa_reg(uint32_t f)
+{
+    uint32_t v;
+    tx_lvl = tx_level_reg(f, &v);
+    return v;
+}
+static uint32_t pwr_dirty;                         /* changed in Settings, saved when leaving it */
+static void pwr_save(void)
+{
+    of_put(PWR_WORD, pwr + 1u);
 }
 
 /* The frequency a press of the talk button would transmit on: the channel's repeater shift applied,
@@ -2401,21 +2411,22 @@ static uint32_t chan_at(uint32_t f)
 static uint32_t tx_ok(void);
 static const char *pw_name(uint32_t mp)            /* 9.1 (#136, PR #116): a channel's power, or the radio's */
 {
-    uint32_t l = mp & 3u ? (mp & 3u) - 1u : txp;
-    return l == 0 ? "LO" : l == 1u ? "MID" : "HI";
+    return pl_name[mp & 3u ? pl_from_old((mp & 3u) - 1u) : pwr];
 }
 static void name_put(uint32_t color)              /* ln, left in the card where the name goes */
 {
     uint32_t n = 15, y = theme != THEME_AU_LIGHT ? Y_NAME : Y_NAME + 7u;
     while (n && (ln[n - 1u] == ' ' || !ln[n - 1u])) n--;
     ln[n] = 0;
-    lcd_rect(14, Y_NAME, 190, theme != THEME_AU_LIGHT ? 22u : 36u, C_TILE);   /* 8.5c: AU Light has two lines here */
-    text(&F_MED, 18, y, ln, color, C_TILE);
-    if (theme != THEME_AU_LIGHT && mode != M_FM && !txing && tx_ok()) {   /* 9.1: LO / MID / HI where the radio may
+    lcd_rect(14, Y_NAME, 194, theme != THEME_AU_LIGHT ? 22u : 36u, C_TILE);   /* 8.5c: AU Light has two lines here */
+    if (theme != THEME_AU_LIGHT && mode != M_FM && !txing && tx_ok()) {   /* 9.1: the power level where the radio may
                                                       transmit (AU Light has its frequency there) */
-        const char *pw = pw_name(ch_mp);
+        uint32_t v;
+        const char *pw = pl_name[tx_level_reg(tx_freq(), &v)];   /* the power that really goes out here (a cap, Max) */
+        ln[14] = 0;                                /* "2.5W" needs the 15th letter's place */
         text(&F_S8, 208u - slen(pw) * 8u, y + 5u, pw, C_DIM, C_TILE);
     }
+    text(&F_MED, 18, y, ln, color, C_TILE);
 }
 
 /* A short message where the name is; the name comes back after a second and a half. */
@@ -2446,7 +2457,7 @@ static void draw_name_std(void)
         ln_str(0, txing ? "TX" : wx_ptt ? "Alert ended" : tx_spent ? "3 min limit" : "No TX here");      /* 12 letters fit on this line */
         if (txing) {
             uint32_t r, left = udiv((TX_LIMIT - (tx_scans < TX_LIMIT ? tx_scans : TX_LIMIT)) * 2u, 125, &r);   /* seconds to the 3 minute stop */
-            ln_str(3, tx_lvl == 0 ? "low" : tx_lvl == 1 ? "mid" : "high");
+            ln_str(3, pl_name[tx_lvl]);
             if (id_due)
                 ln_str(0, "SAY ID ");
             ln_num(8, udiv(left, 60, &r), 1, ' ');      /* 8.0: the time left, m:ss */
@@ -2566,7 +2577,7 @@ static void draw_name_au(void)
         ln_str(0, txing ? "TX" : wx_ptt ? "Alert ended" : tx_spent ? "3 min limit" : "No TX here");      /* 12 letters fit on this line */
         if (txing) {
             uint32_t r, left = udiv((TX_LIMIT - (tx_scans < TX_LIMIT ? tx_scans : TX_LIMIT)) * 2u, 125, &r);   /* seconds to the 3 minute stop */
-            ln_str(3, tx_lvl == 0 ? "low" : tx_lvl == 1 ? "mid" : "high");
+            ln_str(3, pl_name[tx_lvl]);
             if (id_due)
                 ln_str(0, "SAY ID ");
             ln_num(8, udiv(left, 60, &r), 1, ' ');      /* 8.0: the time left, m:ss */
@@ -3014,12 +3025,19 @@ static void side_act(uint32_t a)
         note(mon ? "Monitor on" : "Monitor off");   /* 9.1: said, as on the DM-32 */
     } else if (a == 0x84u)
         zone_step();
-    else if (a == 0x86u) {                         /* 8.5: transmit power, Low > Mid > High */
-        if (mode == M_CH && (ch_mp & 3u))
-            txp = (ch_mp & 3u) - 1u;
-        txp = txp < 2u ? txp + 1u : 0;
+    else if (a == 0x86u) {                         /* 8.5: transmit power; six levels, 0.1W > ... > Max */
+        pwr = pwr_set();                           /* from the level really in use */
+        pwr = pwr + 1u < PL_N ? pwr + 1u : 0;
         ch_mp &= ~3u;                              /* 8.6: the choice wins over the channel's stored power until the next channel (#32) */
-        note(txp == 0 ? "TX power Low" : txp == 1 ? "TX power Mid" : "TX power High");
+        pwr_save();
+        if (!in_menu) {                            /* as note(): "TX power 2.5W"; the power that really goes out here
+                                                      (a 1W cap, Max) stays at the right of the line */
+            ln_clear(21);
+            ln_str(9, pl_name[pwr]);
+            ln_str(0, "TX power");
+            name_put(C_ORNG);
+            sq_note = 90;
+        }
     } else if (a == 0x87u) {                       /* 9.0e: channels <-> VFO (out of FM broadcast: back to where it was) */
         scanning = 0;
         set_mode(mode == M_FM ? before_fm : mode == M_CH ? M_VFO : M_CH);
@@ -3914,7 +3932,7 @@ static void menu_row(uint32_t i)
     case MI_FMW:   v = fmw_off ? "Off" : "On"; break;
     case MI_SIZE:  v = big_text ? "Large" : "Normal"; break;
     case MI_COLOR: v = color[theme]; break;
-    case MI_BATT:  { uint32_t l = mode == M_CH && (ch_mp & 3u) ? (ch_mp & 3u) - 1u : txp; v = l == 0 ? "Low" : l == 1 ? "Mid" : "High"; } break;
+    case MI_BATT:  v = pl_name[pwr_set()]; break;
     case MI_GPS:
         v = gps_keep ? "Always" : "App only";
         break;
@@ -4251,11 +4269,11 @@ static void menu_change(uint32_t more)
         big_text ^= 1u;
         menu_draw();
         return;
-    case MI_BATT:
-        if (mode == M_CH && (ch_mp & 3u))
-            txp = (ch_mp & 3u) - 1u;               /* start from the level really in use */
-        txp = more ? (txp < 2u ? txp + 1 : 0) : (txp ? txp - 1 : 2u);
+    case MI_BATT:                                  /* six levels, 0.1W ... Max */
+        pwr = pwr_set();                           /* start from the level really in use */
         ch_mp &= ~3u;                              /* 8.6 (#32) */
+        pwr = more ? (pwr + 1u < PL_N ? pwr + 1u : 0) : (pwr ? pwr - 1u : PL_N - 1u);
+        pwr_dirty = 1;                             /* the level itself once, when leaving Settings */
         break;
     case MI_GPS:
         gps_keep ^= 1u;
@@ -12380,6 +12398,10 @@ static void on_key(uint32_t k)
                 mdc_dirty = 0;
                 of_put(MDC_WORD, mdc_new);
             }
+            if (pwr_dirty) {                       /* and the power level */
+                pwr_dirty = 0;
+                pwr_save();
+            }
             set_flush();                           /* 8.5: and the settings, right away */
             if (sgrp) {                            /* 9.2u: back to Settings' first screen */
                 menu_i = MI_GCH + sgrp - 1u;
@@ -12971,6 +12993,8 @@ void main_c(void)
                 sql = 2;
             of_put(SQT_WORD, 1u);
         }
+        pwr = pg[511] == OF_MAGIC && pg[PWR_WORD] - 1u < PL_N ? pg[PWR_WORD] - 1u : pl_from_old(txp);   /* the saved level;
+                                                      first start after an older build: its Low / Mid / High */
         if (pg[511] == OF_MAGIC && pg[BRI_WORD] >= 5u && pg[BRI_WORD] <= 100u)
             bri = (uint8_t)pg[BRI_WORD];
         if (pg[511] == OF_MAGIC && pg[POS_WORD] != 0xFFFFu) {   /* 8.5e: My position (GPS app, P2) */
