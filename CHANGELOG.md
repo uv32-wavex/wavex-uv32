@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **DitDah, opt-in and experimental:** build with `WX_DITDAH=1 sh src/build.sh`. Type a message on the keypad and send it as Morse on the frequency in use, and read Morse that comes in (700 Hz tone, decoded at 5 and 10 wpm). It takes the pager's place in the app grid, and Tetris and Pac-Man are left out of that build to make room, so it cannot be combined with `WX_PAGER=1`. Details in docs/FEATURES.md.
+- The Morse table now lives in `src/morse.h`, shared by the Morse practice tool and DitDah. Morse practice behaves as before.
+- If a strong signal breaks the squelch and then drops away, the radio chip's receive gain is set again at once instead of staying low until the next power-off.
+- **`devtools/mk_flasher.py`:** makes a flasher page for the branch you are on (`flasher-<branch>.html`) from a fresh build or a given binary, without changing `index.html`. The page's title carries the branch name. Generated pages are ignored by git.
 ## 9.3
 - **Dual watch stays on the side you pick (#195, #181).** `*` swaps and the radio stays there. A look at the other side skips the first readings after the hop and needs the radio chip's own squelch decision several times in a row, so noise no longer flips the sides. A call on the other side still takes the radio there; about 5 seconds after it ends the radio goes back. Any key there makes that side the one in use. A side that shows a carrier without its tone is left alone until it is quiet.
 - **Settings → FM → CTCSS / DCS on a channel (#175)** shows the channel's own tones, and a key on Receive or Transmit opens the channel editor on that row. Up to 9.2 these rows set the VFO only, so nothing changed on the channel. The rows in Settings → FM say On when the channel has a tone or code. The transmit tone is written again once the transmitter is on.

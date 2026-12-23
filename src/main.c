@@ -401,6 +401,12 @@ static const uint8_t rf_init_seq[] = {      /* register, value high, value low *
 #ifndef WX_PAGER                                   /* 8.5b: the POCSAG pager (contributed, issue #12/#13): off unless built with WX_PAGER=1 */
 #define WX_PAGER 0
 #endif
+#ifndef WX_DITDAH                                  /*  DitDah, Morse send and read (src/ditdah_app.h): off unless built with WX_DITDAH=1 */
+#define WX_DITDAH 0
+#endif
+#if WX_DITDAH && WX_PAGER
+#error "WX_DITDAH and WX_PAGER do not fit together: each takes the place of Tetris and Pac-Man"
+#endif
 
 /* ---- small helpers ----------------------------------------------------------------------- */
 /* The core has no divide instruction and there is no library: plain long division. */
@@ -1773,6 +1779,24 @@ static void rf_start(void)
     }
     am_on = 2;                                     /* 8.0h: the first rf_tune() writes the FM audio filters (0x2B etc.) */
     rf_audio(0);                                   /* audio muted until the squelch opens */
+}
+
+/* Squelch-break recovery: after a strong signal opens the squelch and goes away, the 4819's AGC gain can
+   stay low until power-off, which skews zero-crossing timing and shows as a pitch or cadence shift (to the
+   ear and to DitDah's tone detector). This rewrites only the gain-table/AGC words of rf_start()'s fd18[]
+   (4819 chips only), not the pin bring-up, so it is cheap enough to call while receiving. */
+static void rf_agc_reprime(void)
+{
+    static const uint8_t agc[] = {                 /* the gain-table/AGC entries of rf_start()'s fd18[], minus
+                                                         the chip reset (0x00), the receive filter word (0x37)
+                                                        and the noise-squelch words (0x3E, 0x4D, 0x4E) that
+                                                        other code already keeps current on its own */
+        0x13,0x03,0xBE, 0x12,0x03,0x7B, 0x11,0x02,0x7B, 0x10,0x00,0x7A, 0x14,0x00,0x19, 0x49,0x2A,0x38, 0x7B,0x84,0x20,
+        0x1F,0x54,0x54, 0x25,0xC1,0xBA, 0x77,0x88,0xEF, 0x19,0x10,0x41, 0x7D,0xE9,0x40 };
+    if (!cp4819)                                   /* fd18[] is only ever applied to a chip that reads 4819 */
+        return;
+    for (uint32_t i = 0; i < sizeof agc; i += 3)
+        rf_write(agc[i], ((uint32_t)agc[i + 1] << 8) | agc[i + 2]);
 }
 
 /* Transmit on: the factory sequence (0x0800E4B4 -> 0x0800F7C0) for a plain FM channel without tones. */
@@ -3362,7 +3386,7 @@ static void set_flush(void)
 
 static void ab_switch(void);
 /* ---- tools: signal hunter and spectrum ----------------------------------------------------------- */
-enum { SCR_HOME, SCR_MENU, SCR_HUNT, SCR_SPEC, SCR_APPS, SCR_GPS, SCR_RANGE, SCR_FLAP, SCR_WPT, SCR_SNAKE, SCR_TEXT, SCR_TET, SCR_DTMF, SCR_PAC, SCR_SAT, SCR_APRS, SCR_SMTR, SCR_OFFS, SCR_RPT, SCR_HW, SCR_FC, SCR_CLK, SCR_TOOLS, SCR_LOG, SCR_CW, SCR_REG, SCR_CHK, SCR_CHM, SCR_PAGER, SCR_BRI, SCR_GAMES };   /* values of in_menu: which screen is up (9.2: GAMES) */
+enum { SCR_HOME, SCR_MENU, SCR_HUNT, SCR_SPEC, SCR_APPS, SCR_GPS, SCR_RANGE, SCR_FLAP, SCR_WPT, SCR_SNAKE, SCR_TEXT, SCR_TET, SCR_DTMF, SCR_PAC, SCR_SAT, SCR_APRS, SCR_SMTR, SCR_OFFS, SCR_RPT, SCR_HW, SCR_FC, SCR_CLK, SCR_TOOLS, SCR_LOG, SCR_CW, SCR_REG, SCR_CHK, SCR_CHM, SCR_PAGER, SCR_BRI, SCR_GAMES, SCR_DITDAH };   /* values of in_menu: which screen is up (9.2: GAMES) */
 static void set_mode(uint32_t m);
 static void home_draw(void);
 static void move(uint32_t up);
@@ -3762,6 +3786,10 @@ static void tool_close(void)
     }
     if (in_menu == SCR_TEXT)
         t_close();
+#if WX_DITDAH
+    if (in_menu == SCR_DITDAH)
+        rf_tune();                                 /* DitDah's tone detector set back */
+#endif
     if ((in_menu == SCR_GPS || in_menu == SCR_WPT || in_menu == SCR_SAT || in_menu == SCR_APRS || in_menu == SCR_RPT || in_menu == SCR_TEXT) && !gps_keep)
         gps_stop();
     if (in_menu == SCR_SPEC || in_menu == SCR_RANGE) {
@@ -6222,7 +6250,7 @@ static void sn_key(uint32_t k)
 /* ---- Pac-Man: 19 x 21 maze of 12-pixel tiles, three ghosts --------------------------------------------
    The maze is stored as its left half (columns 0-9, column 9 the middle) and mirrored. '#' wall, '.' dot,
    'o' power pill, '-' the ghost-house door (ghosts only), ' ' empty. Row 9 wraps round at the sides. */
-#if !WX_PAGER                                      /* 9.0: the pager build leaves out Pac-Man too (room) */
+#if !(WX_PAGER || WX_DITDAH)                       /* 9.0: the pager and DitDah builds leave out Pac-Man too (room) */
 #define PM_W 19u
 #define PM_H 21u
 static const char pm_map[PM_H][11] = {
@@ -6571,7 +6599,7 @@ static void fl_key(uint32_t k)
     }
 }
 
-#if !WX_PAGER
+#if !(WX_PAGER || WX_DITDAH)
 /* ---- Tetris: 10 x 20 well of 13-pixel cells. P1/P2 or 4/6 move, Up/2/OK turn, Down/8 drop. ------------ */
 #define TR_X 10u
 #define TR_Y 32u
@@ -9832,6 +9860,10 @@ static void ap_tick(void)
 #include "pager_app.h"
 #endif
 
+#if WX_DITDAH
+static void dd_open(void);
+#endif
+
 /* ---- app launcher: two pages of tiles ------------------------------------------------------------- */
 static uint32_t app_i;
 #include "icons.h"
@@ -9844,6 +9876,9 @@ static const struct { char name[8]; uint16_t color; } apps[] = {           /* la
     , {"PAGER", C_PURP}
 #else
     , {"", 0}
+#endif
+#if WX_DITDAH
+    , {"DITDAH", C_GREEN}
 #endif
     , {"GAMES", C_GREEN}
 };
@@ -9876,7 +9911,7 @@ static uint32_t icon_px(uint32_t g, uint32_t r, uint32_t c)   /* menu_paint: mar
 static const uint8_t order0[] = {                /* 9.2u: grouped as on the DM-32, two full pages */
     1, 3, 2, 21, 4, 5, 6, 9, 20,                    /* radio: SCOPE SCAN HUNT / REPEAT ZONES DUAL / FM RANGE SMETER */
     18, 17, 15, 19, 11, 23, 22, 24, 26              /* data and tools: APRS SAT DTMF / COMPASS WAYPT CLOCK / COUNTER TOOLS GAMES */
-#if WX_PAGER
+#if (WX_PAGER || WX_DITDAH)
     , 25
 #endif
 };
@@ -9921,6 +9956,15 @@ static uint32_t bg_at(uint32_t y)
 }
 static void draw_icon36(uint32_t i, uint32_t x, uint32_t y, uint32_t fg)
 {
+#if WX_DITDAH
+    if (i == 25u) {                                /* two rows of dots and dashes */
+        static const uint8_t m[2][3] = { { 6, 16, 6 }, { 11, 6, 11 } };
+        for (uint32_t r = 0; r < 2u; r++)
+            for (uint32_t k = 0, xx = 0; k < 3u; xx += m[r][k++] + 4u)
+                lcd_rect(x + xx, y + 8u + r * 14u, m[r][k], 6, fg);
+        return;
+    }
+#endif
 #if WX_PAGER
     if (i == 25u) {
         lcd_rect(x + 3u, y + 7u, 30, 22, fg);
@@ -10102,11 +10146,11 @@ static void apps_launch(uint32_t i)
     case 11: wp_open(); break;
     case 12: sn_open(); break;
     case 13: t_open(); break;
-#if !WX_PAGER
+#if !(WX_PAGER || WX_DITDAH)
     case 14: tr_open(); break;
 #endif
     case 15: dt_open(); break;
-#if !WX_PAGER
+#if !(WX_PAGER || WX_DITDAH)
     case 16: pm_open(); break;
 #endif
     case 17: st_open(); break;
@@ -10121,6 +10165,9 @@ static void apps_launch(uint32_t i)
     case 26: gm_open(); break;
 #if WX_PAGER
     case 25: pager_open(); break;
+#endif
+#if WX_DITDAH
+    case 25: dd_open(); break;
 #endif
     default: home_draw(); break;
     }
@@ -11105,20 +11152,17 @@ static void hl_key(uint32_t k)
 
 /* Morse practice: OK plays five random letters, shown once they have been sent (copy them by ear first);
    # plays the APRS callsign; * changes the speed. Sound from the speaker only, nothing is transmitted. */
+#include "morse.h"
 static uint8_t cw_wpm;                            /* 0 = 15 wpm */
 #define CW_WPM (cw_wpm ? cw_wpm : 15u)
 static void cw_char(uint32_t c)                    /* one letter or digit, then the gap after it */
 {
-    static const uint8_t mc[36] = {                /* bits from the top: 1 = dash; length in the low 3 bits */
-        0x42, 0x84, 0xA4, 0x83, 0x01, 0x24, 0xC3, 0x04, 0x02, 0x74, 0xA3, 0x44, 0xC2, 0x82, 0xE3, 0x64,
-        0xD4, 0x43, 0x03, 0x81, 0x23, 0x14, 0x63, 0x94, 0xB4, 0xC4,
-        0xFD, 0x7D, 0x3D, 0x1D, 0x0D, 0x05, 0x85, 0xC5, 0xE5, 0xF5 };
     uint32_t r, dot = udiv(1200u, CW_WPM, &r), v, n;
     if (c == ' ') {
         boot_note(0, dot * 4u);
         return;
     }
-    v = c >= 'A' && c <= 'Z' ? mc[c - 'A'] : c >= '0' && c <= '9' ? mc[26u + c - '0'] : 0;
+    v = c >= 'A' && c <= 'Z' ? morse_tab[c - 'A'] : c >= '0' && c <= '9' ? morse_tab[26u + c - '0'] : 0;
     n = v & 7u;
     for (uint32_t i = 0; i < n && !tts_dead; i++) {
         boot_note(700, (v & (0x80u >> i)) ? dot * 3u : dot);
@@ -11146,6 +11190,10 @@ static void cw_draw(void)
     lcd_rect(0, 60, WIDTH, 24, C_BG);
     text_c(&F_MED, 60, ln, C_TEXT, C_BG);
 }
+#if WX_DITDAH
+#include "ditdah.h"
+#include "ditdah_app.h"
+#endif
 static void cw_open(void)
 {
     in_menu = SCR_CW;
@@ -12418,11 +12466,11 @@ static void on_key(uint32_t k)
         if (in_menu == SCR_RANGE) rg_key(k);
         else if (in_menu == SCR_WPT) wp_key(k);
         else if (in_menu == SCR_SNAKE) sn_key(k);
-#if !WX_PAGER
+#if !(WX_PAGER || WX_DITDAH)
         else if (in_menu == SCR_PAC) pm_key(k);
 #endif
         else if (in_menu == SCR_FLAP) fl_key(k);
-#if !WX_PAGER
+#if !(WX_PAGER || WX_DITDAH)
         else if (in_menu == SCR_TET) tr_key(k);
 #endif
         else if (in_menu == SCR_DTMF) dt_key(k);
@@ -12447,6 +12495,9 @@ static void on_key(uint32_t k)
         }
         else if (in_menu == SCR_LOG) hl_key(k);
         else if (in_menu == SCR_CW) cw_key(k);
+#if WX_DITDAH
+        else if (in_menu == SCR_DITDAH) dd_key_in(k);
+#endif
         else if (in_menu == SCR_REG) rg2_key(k);
         else if (k == K_BACK) tool_close();       /* any screen without keys of its own: back still leaves */
         return;
@@ -12749,10 +12800,12 @@ static void listen(void)
         want = 0;
     else if (hi >= opn)
         want = 1;
-    else if (is_open && lo >= 3u && hl_pk >= rssi + 50u)   /* 8.5: a strong carrier that drops 25 dB at once has
+    else if (is_open && lo >= 3u && hl_pk >= rssi + 50u) {   /* 8.5: a strong carrier that drops 25 dB at once has
                                                               ended: shut now, not after the hang, so the noise
                                                               burst (squelch tail) is not heard */
         want = 0;
+        rf_agc_reprime();                          /* a strong carrier that dropped away: re-prime the AGC gain */
+    }
     else if (lo >= (scanning ? 6u : 15u) || (scanning && !is_open))   /* 8.3: about 0.3 s of hang, so a fluttering signal stays open */
         want = hi >= opn;
     if (text_hush) {
@@ -13147,6 +13200,13 @@ void main_c(void)
 #endif
         ck_poll();
         dmr_step();
+#if WX_DITDAH
+        /* every pass (2-3 ms), not the ~20-30 ms throttle below: at higher wpm a dot is only a few polls long.
+           The guards are always true on this screen; kept so a change elsewhere cannot start the decoder
+           in FM mode, while transmitting or asleep. */
+        if (in_menu == SCR_DITDAH && mode != M_FM && !txing && !ps_sleep)
+            dd_poll();
+#endif
         if ((tick & 63u) == 0 && in_menu == SCR_CLK)
             ck_draw();
 
@@ -13428,13 +13488,13 @@ void main_c(void)
         }
         if (in_menu == SCR_SNAKE)
             sn_tick();
-#if !WX_PAGER
+#if !(WX_PAGER || WX_DITDAH)
         if (in_menu == SCR_PAC)
             pm_tick();
 #endif
         if (in_menu == SCR_FLAP)
             fl_tick();
-#if !WX_PAGER
+#if !(WX_PAGER || WX_DITDAH)
         if (in_menu == SCR_TET)
             tr_tick();
 #endif
