@@ -401,6 +401,33 @@ static const uint8_t rf_init_seq[] = {      /* register, value high, value low *
 #ifndef WX_PAGER                                   /* 8.5b: the POCSAG pager (contributed, issue #12/#13): off unless built with WX_PAGER=1 */
 #define WX_PAGER 0
 #endif
+#ifndef WX_APRSRX                                  /* 9.2: APRS receive and text messages in the APRS app (src/aprs_rx_app.h): off unless built with WX_APRSRX=1 */
+#define WX_APRSRX 0
+#endif
+#if WX_APRSRX && WX_PAGER
+#error "WX_APRSRX and WX_PAGER both use the RAM at 0x20003800: build one of them"
+#endif
+#ifndef WX_NOREPEAT                                /* 9.2: build without the REPEAT app (the VFO still finds a typed repeater's shift and tone) */
+#define WX_NOREPEAT 0
+#endif
+#ifndef WX_NOSAT                                   /* 9.2: build without the SAT app (satellite passes) */
+#define WX_NOSAT 0
+#endif
+#define WX_SLIM (WX_PAGER || WX_APRSRX)    /* the builds that leave out Pac-Man and Tetris for room */
+#define WX_BARE WX_APRSRX                               /* and this one leaves out Snake, Flappy and Morse practice too (so no GAMES app) */
+#if WX_APRSRX
+static void ap_rx_close(void);                     /* the hooks into the APRS app: all in src/aprs_rx_app.h, nothing without WX_APRSRX */
+static void ap_rx_resume(void);
+static uint32_t ap_rx_busy(void);
+#else
+#define ap_rx_close()
+#define ap_rx_resume()
+#define ap_rx_busy() 0
+#define ap_rx_open()
+#define ap_rx_draw() 0
+#define ap_rx_key(k) 0
+#define ap_rx_poll()
+#endif
 
 /* ---- small helpers ----------------------------------------------------------------------- */
 /* The core has no divide instruction and there is no library: plain long division. */
@@ -971,7 +998,11 @@ typedef struct { uint32_t f; int32_t shift, lat, lon; uint8_t tone, flags; char 
 #define PIC_BASE 0x180000u                         /* the boot picture: 240 x 320, two bytes a dot, as the screen takes them */
 #define XB ((uint8_t *)0x20003240u)                /* small buffers in the spare memory for records read from the chip */
 static uint16_t rp_n, st_np;
-static uint32_t st_txf, st_up;                      /* 8.5: following a satellite with an uplink: what the talk button sends on (Doppler corrected), and the nominal uplink */
+static uint32_t st_txf;
+#if !WX_NOSAT
+static uint32_t st_up;
+#endif
+/* 8.5: following a satellite with an uplink: what the talk button sends on (Doppler corrected), and the nominal uplink */
 static uint8_t st_tn;                               /* and its tone */
 static uint8_t ch_mp;                               /* 8.5: the tuned channel's own power (bits 0-1: 1 low, 2 mid, 3 high) and receive mode (bits 2-4, as rxm) */
 #define RXM (ch_mp >> 2 ? (uint32_t)(ch_mp >> 2) : rxm)
@@ -1115,7 +1146,10 @@ static uint32_t wx_f, wx_best, wx_at, wx_last;
 static uint8_t wx_on, wx_ph, wx_n, wx_hits, wx_alarm;   /* weather alert: see wx_step() */
 static struct { uint32_t mode, ch, freq; } wx_back;
 /* 7.2: the repeater the VFO is on (from the list): its shift, tone and call apply while freq == rp_f */
-static uint32_t rp_f, rp_tone, rp_i, rp_band, rp_seen, rp_has, rp_cnt, rp_fixed;
+static uint32_t rp_f, rp_tone, rp_has;
+#if !WX_NOREPEAT
+static uint32_t rp_i, rp_band, rp_seen, rp_cnt, rp_fixed;
+#endif
 static int32_t rp_shift, rp_lat, rp_lon;
 static char rp_name[7];
 static uint32_t wx_ptt;                           /* the talk button press that ended an alarm is still held */
@@ -2246,7 +2280,9 @@ static void ck_poll(void);
 static void tl_open(void);
 static void tl_key(uint32_t k);
 static void hl_key(uint32_t k);
+#if !WX_BARE
 static void cw_key(uint32_t k);
+#endif
 static void rg2_key(uint32_t k);
 static void hl_heard(uint32_t open);
 static uint16_t hl_pk;
@@ -3752,6 +3788,7 @@ static void gm_open(void);
 static void tool_close(void)
 {
     st_txf = 0;
+    ap_rx_close();                                 /* APRS receive: the modem and the channel put back */
     if (in_menu == SCR_HW)
         hw_release();
     if (in_menu == SCR_LOG)
@@ -5852,7 +5889,9 @@ static void gps_stop(void);
    shift and tone set and the call sign as the name. Typing or dialling a listed repeater's frequency in VFO
    does the same by itself (the nearest repeater on that frequency). P1/P2: all, 2 m only, 70 cm only. */
 #define RP_ROWS 5u
+#if !WX_NOREPEAT
 static struct { uint32_t d; uint16_t i, brg; } rp_top[RP_ROWS];
+#endif
 static uint32_t rp_pos(void)                       /* 1: a position is known (rp_lat, rp_lon) */
 {
     if (g_fix) {
@@ -5911,6 +5950,7 @@ static void rp_match(void)                         /* the list is sorted by freq
     if (woke)
         hw_release();
 }
+#if !WX_NOREPEAT
 static void rp_find(void)                          /* the nearest ones into rp_top, closest first */
 {
     static int32_t at[2];
@@ -6033,6 +6073,7 @@ static void rp_key(uint32_t k)
         home_draw();
     }
 }
+#endif
 
 static void wp_draw(void)
 {
@@ -6094,6 +6135,7 @@ static void wp_key(uint32_t k)
     }
 }
 
+#if !WX_BARE
 static void game_over(void)
 {
     text_c(&F_MED, 140, " GAME OVER  OK ", C_TEXT, C_RED);
@@ -6219,10 +6261,11 @@ static void sn_key(uint32_t k)
         sn_want = 3;
 }
 
+#endif
 /* ---- Pac-Man: 19 x 21 maze of 12-pixel tiles, three ghosts --------------------------------------------
    The maze is stored as its left half (columns 0-9, column 9 the middle) and mirrored. '#' wall, '.' dot,
    'o' power pill, '-' the ghost-house door (ghosts only), ' ' empty. Row 9 wraps round at the sides. */
-#if !WX_PAGER                                      /* 9.0: the pager build leaves out Pac-Man too (room) */
+#if !WX_SLIM                                       /* 9.0: the pager and APRS receive builds leave out Pac-Man too (room) */
 #define PM_W 19u
 #define PM_H 21u
 static const char pm_map[PM_H][11] = {
@@ -6452,6 +6495,7 @@ static void pm_key(uint32_t k)
 }
 #endif
 
+#if !WX_BARE
 /* ---- Flappy: like the real one. Any key flaps; fly through the gaps. Sky, green pipes with lips, ground.
    Positions in 1/16 pixel; one frame every 9 main-loop passes. */
 #define FL_TOP 30
@@ -6571,7 +6615,9 @@ static void fl_key(uint32_t k)
     }
 }
 
-#if !WX_PAGER
+#endif
+
+#if !WX_SLIM
 /* ---- Tetris: 10 x 20 well of 13-pixel cells. P1/P2 or 4/6 move, Up/2/OK turn, Down/8 drop. ------------ */
 #define TR_X 10u
 #define TR_Y 32u
@@ -9320,7 +9366,10 @@ typedef struct { uint32_t t; uint16_t dur; uint8_t sat, maxel; uint8_t az[9], el
 typedef struct { char name[8]; uint32_t down, up; uint8_t tone, pad[7]; } Sat;
 #define ST_S(i) ((const Sat *)xr(SAX_BASE + 16u + (i) * 24u, 24, 2))
 #define ST_P(i) ((const Pass *)xr(SAX_BASE + 400u + (i) * 36u, 36, 1))
-static uint32_t st_first, st_sel, st_track, st_pass, st_last, st_seen;
+#if !WX_NOSAT
+static uint32_t st_first, st_sel, st_pass, st_last, st_seen;
+#endif
+static uint32_t st_track;
 
 /* Seconds since 1970 from the GPS's date and time; 0 if it has not given both yet. */
 static uint32_t utc_now(void)
@@ -9340,6 +9389,7 @@ static uint32_t utc_now(void)
         + (uint32_t)(g_time[6] - '0') * 10u + (uint32_t)(g_time[7] - '0');
 }
 
+#if !WX_NOSAT
 /* "1h23m" or "12m34s" into ln at `at` */
 static void st_span(uint32_t at, uint32_t s)
 {
@@ -9533,6 +9583,7 @@ static void st_key(uint32_t k)
         st_follow();
     }
 }
+#endif
 
 
 /* ---- APRS: send your GPS position on 144.390 MHz -----------------------------------------------------
@@ -9609,11 +9660,11 @@ static uint32_t ap_pos(void)                       /* 8.5e: the position a beaco
     if (pos_man) { ap_lat = pos_lat; ap_lon = pos_lon; return 1; }
     return 0;
 }
-static uint32_t ap_frame(uint8_t *f)
+static uint32_t ap_hdr(uint8_t *f)                 /* addresses, path, UI frame control and protocol bytes */
 {
     static const char dst[] = "APZUV3", p1[] = "WIDE1 ", p2[] = "WIDE2 ";
     char call[7];
-    uint32_t n = 0, r, lat, lon, d, m;
+    uint32_t n = 0;
     ap_unpack(call);
     for (uint32_t i = 0; i < 6; i++) f[n++] = (uint8_t)(dst[i] << 1);
     f[n++] = 0x60;
@@ -9625,6 +9676,24 @@ static uint32_t ap_frame(uint8_t *f)
     f[n++] = 0x60 | (1u << 1) | 1u;
     f[n++] = 0x03;
     f[n++] = 0xF0;
+    return n;
+}
+static uint32_t ap_fcs(uint8_t *f, uint32_t n)     /* X.25 check, sent low byte first */
+{
+    uint32_t crc = 0xFFFFu;
+    for (uint32_t i = 0; i < n; i++) {
+        crc ^= f[i];
+        for (uint32_t k = 0; k < 8; k++)
+            crc = (crc & 1u) ? (crc >> 1) ^ 0x8408u : crc >> 1;
+    }
+    crc ^= 0xFFFFu;
+    f[n++] = (uint8_t)crc;
+    f[n++] = (uint8_t)(crc >> 8);
+    return n;
+}
+static uint32_t ap_frame(uint8_t *f)
+{
+    uint32_t n = ap_hdr(f), r, lat, lon, d, m;
     /* "!DDMM.mmN/DDDMM.mmW[UV-32" */
     lat = (uint32_t)(ap_lat < 0 ? -ap_lat : ap_lat);
     lon = (uint32_t)(ap_lon < 0 ? -ap_lon : ap_lon);
@@ -9642,27 +9711,12 @@ static uint32_t ap_frame(uint8_t *f)
     f[n++] = ap_lon < 0 ? 'W' : 'E';
     f[n++] = '[';
     for (const char *c = "UV-32 open fw"; *c; c++) f[n++] = (uint8_t)*c;
-    {                                              /* X.25 check, sent low byte first */
-        uint32_t crc = 0xFFFFu;
-        for (uint32_t i = 0; i < n; i++) {
-            crc ^= f[i];
-            for (uint32_t k = 0; k < 8; k++)
-                crc = (crc & 1u) ? (crc >> 1) ^ 0x8408u : crc >> 1;
-        }
-        crc ^= 0xFFFFu;
-        f[n++] = (uint8_t)crc;
-        f[n++] = (uint8_t)(crc >> 8);
-    }
-    return n;
+    return ap_fcs(f, n);
 }
 
-static uint32_t ap_send(void)
+static uint32_t ap_tx(const uint8_t *f, uint32_t n)   /* one frame on the APRS frequency: 1 = sent */
 {
-    uint8_t f[96];
-    uint32_t n, save_f = freq, save_m = mode, save_s = scanning, r50;   /* tx_start() ends a scan: it goes on afterwards */
-    if (!ap_pos() || !ap_call)
-        return 0;
-    n = ap_frame(f);
+    uint32_t save_f = freq, save_m = mode, save_s = scanning, r50;   /* tx_start() ends a scan: it goes on afterwards */
     freq = AP_F;
     mode = M_VFO;
     if (!tx_ok()) {
@@ -9699,6 +9753,19 @@ static uint32_t ap_send(void)
         scan_hold = scan_wait = 0;
         draw_status();
     }
+    ap_rx_resume();                                /* the receive modem was set up before the transmission */
+    return 1;
+}
+
+#if WX_APRSRX
+#include "aprs_rx_app.h"
+#endif
+
+static uint32_t ap_send(void)
+{
+    uint8_t f[96];
+    if (!ap_pos() || !ap_call || !ap_tx(f, ap_frame(f)))
+        return 0;
     ap_last = up_s;
     ap_sent++;
     return 1;
@@ -9708,6 +9775,7 @@ static void ap_draw(void)
 {
     char c[7];
     uint32_t r;
+    if (ap_rx_draw()) return;                      /* the heard list or the message screen is up */
     tool_bar("APRS");
     ap_unpack(c);
     ln_clear(21);
@@ -9750,6 +9818,9 @@ static void ap_draw(void)
         hint(6, 250, "P1 P2: SSID");
         hint(6, 267, "Up/Down: how often");
         hint(6, 284, "Transmits! Licence needed.");
+#if WX_APRSRX
+        hint(6, 301, "0: heard packets");
+#endif
     }
 }
 
@@ -9761,12 +9832,14 @@ static void ap_open(void)
     ap_edit = 0;
     if (!gps_on)
         gps_start();
+    ap_rx_open();
     ap_draw();
 }
 
 static void ap_key(uint32_t k)
 {
     uint32_t d = k < 20u ? digit_of[k] : 0xFFu;
+    if (ap_rx_key(k)) return;                      /* a key for the heard list or the message screen */
     if (ap_edit) {
         uint32_t n = 0;
         while (n < 6u && ap_buf[n]) n++;
@@ -9880,14 +9953,16 @@ static const uint8_t order0[] = {                /* 9.2u: grouped as on the DM-3
     , 25
 #endif
 };
-#if WX_PAGER
+#if WX_BARE
+#define GM_BITS 0u                                 /* no games at all: the GAMES app is hidden */
+#elif WX_SLIM                                      /* no Pac-Man or Tetris in these builds: GAMES lists the other two */
 #define GM_BITS ((1u << 10) | (1u << 12))
 #else
 #define GM_BITS ((1u << 10) | (1u << 12) | (1u << 14) | (1u << 16))
 #endif
 static uint32_t app_hid(uint32_t h, uint32_t a)    /* 9.2u: ZONES always shows; GAMES while one of its games does */
 {
-    return a == 4u ? 0 : a == 26u ? (h & GM_BITS) == GM_BITS : (h >> a) & 1u;
+    return a == 4u ? 0 : (WX_NOREPEAT && a == 21u) || (WX_NOSAT && a == 17u) ? 1 : a == 26u ? (h & GM_BITS) == GM_BITS : (h >> a) & 1u;
 }
 /* 8.3: the grid holds only the apps the build keeps (no copy in memory: there is no room left there). */
 static uint32_t vis(uint32_t i)                    /* app at visible place i (i = array size: the count) */
@@ -10098,22 +10173,28 @@ static void apps_launch(uint32_t i)
         menu_draw();
         break;
     case 9: rg_open(); break;
+#if !WX_BARE
     case 10: fl_open(); break;
-    case 11: wp_open(); break;
     case 12: sn_open(); break;
+#endif
+    case 11: wp_open(); break;
     case 13: t_open(); break;
-#if !WX_PAGER
+#if !WX_SLIM
     case 14: tr_open(); break;
 #endif
     case 15: dt_open(); break;
-#if !WX_PAGER
+#if !WX_SLIM
     case 16: pm_open(); break;
 #endif
+#if !WX_NOSAT
     case 17: st_open(); break;
+#endif
     case 18: ap_open(); break;
     case 19: gps_open(); gps_show(1); break;      /* compass: the GPS app's compass view */
     case 20: sm_open(); break;
+#if !WX_NOREPEAT
     case 21: rp_open(); break;
+#endif
     case 22: fc_open(); break;
     case 23: ck_open(); break;
     case 24: tl_open(); break;
@@ -11103,6 +11184,7 @@ static void hl_key(uint32_t k)
         tool_close();
 }
 
+#if !WX_BARE
 /* Morse practice: OK plays five random letters, shown once they have been sent (copy them by ear first);
    # plays the APRS callsign; * changes the speed. Sound from the speaker only, nothing is transmitted. */
 static uint8_t cw_wpm;                            /* 0 = 15 wpm */
@@ -11146,6 +11228,8 @@ static void cw_draw(void)
     lcd_rect(0, 60, WIDTH, 24, C_BG);
     text_c(&F_MED, 60, ln, C_TEXT, C_BG);
 }
+#endif
+#if !WX_BARE
 static void cw_open(void)
 {
     in_menu = SCR_CW;
@@ -11189,6 +11273,8 @@ static void cw_key(uint32_t k)
         cw_play(g);
     }
 }
+
+#endif
 
 /* Registers: the radio chip's registers, read live (nothing is written). Up/Down: eight at a time. */
 static uint8_t rg2_at;
@@ -12336,12 +12422,18 @@ static NI void cm_key(uint32_t k)
 }
 
 /* The TOOLS app: a list in Settings' rows (9.2u). */
+#if WX_BARE
+#define TL_N 4u                                    /* no Morse practice in this build */
+#define TL_I(i) ((i) ? (i) + 1u : 0u)              /* the row's place in the full list below */
+#else
 #define TL_N 5u
+#define TL_I(i) (i)
+#endif
 static void tl_row(uint32_t i)
 {
-    static const uint8_t g[TL_N] = { 2, 13, 15, 0, 8 };   /* icons: HUNT, TEXT, DTMF, RADIO, SETUP */
-    static const uint16_t c[TL_N] = { C_ORNG, C_PURP, C_GREEN, C_BLUE, C_DIM };
-    ls_row(i, TL_N, tl_i, g[i], c[i], pk("Heard log\0Morse\0Registers\0Radio check\0Website link", i));
+    static const uint8_t g[5] = { 2, 13, 15, 0, 8 };   /* icons: HUNT, TEXT, DTMF, RADIO, SETUP */
+    static const uint16_t c[5] = { C_ORNG, C_PURP, C_GREEN, C_BLUE, C_DIM };
+    ls_row(i, TL_N, tl_i, g[TL_I(i)], c[TL_I(i)], pk("Heard log\0Morse\0Registers\0Radio check\0Website link", TL_I(i)));
 }
 static void tl_open(void)
 {
@@ -12362,10 +12454,13 @@ static void tl_key(uint32_t k)
         tl_row(old);
         tl_row(tl_i);
     } else if (k == K_OK || k == K_P2) {
-        if (tl_i == 0) hl_open();
-        else if (tl_i == 1) cw_open();
-        else if (tl_i == 2) rg2_open();
-        else if (tl_i == 3) chk_open();
+        uint32_t t = TL_I(tl_i);
+        if (t == 0) hl_open();
+#if !WX_BARE
+        else if (t == 1) cw_open();
+#endif
+        else if (t == 2) rg2_open();
+        else if (t == 3) chk_open();
         else {
             lk_run(0);
             tl_open();
@@ -12417,21 +12512,29 @@ static void on_key(uint32_t k)
     if (in_menu >= SCR_RANGE) {
         if (in_menu == SCR_RANGE) rg_key(k);
         else if (in_menu == SCR_WPT) wp_key(k);
+#if !WX_BARE
         else if (in_menu == SCR_SNAKE) sn_key(k);
-#if !WX_PAGER
+#endif
+#if !WX_SLIM
         else if (in_menu == SCR_PAC) pm_key(k);
 #endif
+#if !WX_BARE
         else if (in_menu == SCR_FLAP) fl_key(k);
-#if !WX_PAGER
+#endif
+#if !WX_SLIM
         else if (in_menu == SCR_TET) tr_key(k);
 #endif
         else if (in_menu == SCR_DTMF) dt_key(k);
+#if !WX_NOSAT
         else if (in_menu == SCR_SAT) st_key(k);
+#endif
         else if (in_menu == SCR_APRS) ap_key(k);
         else if (in_menu == SCR_TEXT) t_key(k);
         else if (in_menu == SCR_SMTR) tool_key(k, K_BACK, K_OK, K_UP, K_DOWN, K_P1, K_P2);
         else if (in_menu == SCR_OFFS) of_key(k);
+#if !WX_NOREPEAT
         else if (in_menu == SCR_RPT) rp_key(k);
+#endif
         else if (in_menu == SCR_CLK) ck_key(k);
         else if (in_menu == SCR_TOOLS) tl_key(k);
         else if (in_menu == SCR_CHM) cm_key(k);
@@ -12446,7 +12549,9 @@ static void on_key(uint32_t k)
             cp_due = ck_t + 5000u;
         }
         else if (in_menu == SCR_LOG) hl_key(k);
+#if !WX_BARE
         else if (in_menu == SCR_CW) cw_key(k);
+#endif
         else if (in_menu == SCR_REG) rg2_key(k);
         else if (k == K_BACK) tool_close();       /* any screen without keys of its own: back still leaves */
         return;
@@ -12817,7 +12922,7 @@ static void listen(void)
             draw_info();
         }
     }
-    if (dual && !scanning && !mon && sql && in_menu != SCR_HUNT && other_freq() != rxf()) {   /* 9.0d: not when the other
+    if (dual && !scanning && !mon && sql && in_menu != SCR_HUNT && !ap_rx_busy() && other_freq() != rxf()) {   /* 9.0d: not when the other
                                                       side is on this same frequency: with no tone or code of its own
                                                       it took over every signal this side's code had just kept out */
         if (is_open) {
@@ -13147,6 +13252,7 @@ void main_c(void)
 #endif
         ck_poll();
         dmr_step();
+        ap_rx_poll();
         if ((tick & 63u) == 0 && in_menu == SCR_CLK)
             ck_draw();
 
@@ -13402,6 +13508,7 @@ void main_c(void)
                     gps_draw();
                 else if (in_menu == SCR_WPT)
                     wp_draw();
+#if !WX_NOREPEAT
                 else if (in_menu == SCR_RPT) {     /* at the first fix, then every five seconds */
                     gps_new = 0;
                     if (g_fix != rp_fixed || up_s - rp_seen >= 5u) {
@@ -13409,6 +13516,8 @@ void main_c(void)
                         rp_draw();
                     }
                 }
+#endif
+#if !WX_NOSAT
                 else if (in_menu == SCR_SAT) {     /* once a second while following, every five in the list */
                     uint32_t n = utc_now();
                     gps_new = 0;
@@ -13420,21 +13529,26 @@ void main_c(void)
                             st_list();
                     }
                 }
+#endif
                 else if (in_menu == SCR_HOME) {
                     gps_new = 0;
                     draw_gps_home();
                 }
             }
         }
+#if !WX_BARE
         if (in_menu == SCR_SNAKE)
             sn_tick();
-#if !WX_PAGER
+#endif
+#if !WX_SLIM
         if (in_menu == SCR_PAC)
             pm_tick();
 #endif
+#if !WX_BARE
         if (in_menu == SCR_FLAP)
             fl_tick();
-#if !WX_PAGER
+#endif
+#if !WX_SLIM
         if (in_menu == SCR_TET)
             tr_tick();
 #endif
@@ -13480,6 +13594,7 @@ void main_c(void)
                         if (rf_read(0x10) != (cp4819 ? 0x007Au : 0x0318u)) {   /* no: it was reset (power dip?): again */
                             rf_start();
                             rf_tune();
+                            ap_rx_resume();        /* APRS receive: its modem set up again too */
                             note("Radio chip set up again");
                         }
                     }
