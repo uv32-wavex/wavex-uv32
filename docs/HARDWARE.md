@@ -71,7 +71,8 @@ Everything WaveX writes is in `0x170000`–`0x1FFFFF`, which was empty on the ra
 - `R` read (8.5): the data is the count (2 bytes, high byte first, 1 to 256). An address below `200000` reads the memory chip; `801000`–`81FFFF` reads the program and its saved pages. Answer: `06`, the bytes, their CRC-16 (high byte first).
 - `E` erases the 4 KB sector at the address. `W` writes up to 256 bytes inside one 256-byte page; the radio reads them back and compares.
 - `T` (8.5): choose the colour theme, data one byte 0 to 5 (5 = Studio).
-- `Q` finishes. The radio restarts if anything was changed (8.4: it takes up the new list and leaves the loader).
+- `P` (9.4, capability bit 2 of `V`): what the radio shows meanwhile. Data: percent (0 to 100); to name a new job also an app icon's number, a colour (6 green, 8 cyan, 9 blue, 12 orange, 13 purple) and up to 21 characters. Twice a second is enough: drawing takes the radio time.
+- `Q` finishes. The radio restarts if anything was changed (8.4: it takes up the new list and leaves the loader). With one data byte (9.4) the last page stays for 1.5 s first.
 - Answers: `06` done, or `15` and a reason: `C` bad CRC, `A` address not allowed, `T` the chip did not finish in time, `V` the read-back differs, `F` unknown command.
 - **What can be written:** 8.5 allows `E` and `W` only in `0x180000`–`0x1FFFFF` (8.4: only the channel list). The factory's data, the Heard log and the program cannot be written through the link.
 - The website writes a block's head last, so a transfer that stops half-way leaves no valid block. Before its first write to an area it reads the area's first bytes and asks before overwriting anything that is neither empty nor WaveX's own.

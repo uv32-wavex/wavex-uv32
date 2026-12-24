@@ -1,6 +1,6 @@
 # WaveX features
 
-Everything WaveX adds to the Baofeng UV-32, as of firmware 9.3. Website: [wavexradio.com](https://wavexradio.com).
+Everything WaveX adds to the Baofeng UV-32, as of firmware 9.4. Website: [wavexradio.com](https://wavexradio.com).
 
 ## Radio
 
@@ -25,7 +25,7 @@ Everything WaveX adds to the Baofeng UV-32, as of firmware 9.3. Website: [wavexr
 - **9.1:** Settings → Step 8.33 kHz (air band), Settings → Units (mi / km), Settings → Roger → Both, Settings → DTMF RX (Show / Off), battery percent and the transmit power (LO / MID / HI) on the home screen, the DTMF app sends a typed string, key 1 types @ in messages.
 - **Scan** (`#`) through channels or VFO steps, with a **priority channel**. Settings → Scan picks a group: All, Ham, GMRS, Air or Other. While scanning, Up/Down moves on and **Back** leaves that channel out from now on (Settings → Skips brings them back).
 - **Key lock.** Hold `*`. The talk button still works.
-- **Battery saver** (Settings → Saver, off at first): after ten quiet seconds the receiver naps between short looks.
+- **Battery saver** (Settings → Saver, off at first): after ten quiet seconds the receiver naps between short looks, and the processor sleeps with it (9.4).
 - **Weather alert** (Settings → WX alert, experimental): checks the strongest NOAA weather channel for the alert tone every few quiet seconds.
 - **Activity log.** The last places a signal was heard are kept.
 
@@ -46,7 +46,9 @@ Everything WaveX adds to the Baofeng UV-32, as of firmware 9.3. Website: [wavexr
 
 | | |
 |---|---|
-| 🔌 **My radio** | [wavexradio.com/radio](https://wavexradio.com/radio) talks to the radio over the cable (the radio opens the link by itself from its home screen) or Bluetooth: what is on it, the channel list read back into the editor, the Heard log as a spreadsheet file, a backup of the memory chip. |
+| 🔌 **WaveX CPS (9.4)** | [wavexradio.com/uv32/cps](https://wavexradio.com/uv32/cps/): channels, zones, repeaters, satellites, Studio, backups and undo on one page, by cable or Bluetooth. The radio shows what is read or written. |
+| 📻 **CHIRP (9.4)** | The driver [`chirp/wavex_uv32.py`](../chirp/wavex_uv32.py): channels, tones and zone names. [How to use it](https://wavexradio.com/uv32/cps/#Chirp). |
+| 🔌 **My radio (classic)** | [wavexradio.com/radio](https://wavexradio.com/radio) talks to the radio over the cable (the radio opens the link by itself from its home screen) or Bluetooth: what is on it, the channel list read back into the editor, the Heard log as a spreadsheet file, a backup of the memory chip. |
 | 🎨 **Studio** | [wavexradio.com/studio](https://wavexradio.com/studio): your own start-up picture, all 18 screen colours, start-up tune, roger beep, message chime, call sign on the start-up screen, what the side buttons do, an ID reminder. Settings → Colour → Studio. |
 | 📡 **4000 repeaters** | Sent from [wavexradio.com/repeaters](https://wavexradio.com/repeaters) into the memory chip; no reflash. |
 | 🛰 **Satellite passes and uplink** | [wavexradio.com/satellites](https://wavexradio.com/satellites) sends up to 890 passes. On the FM satellites the talk button in SAT transmits on the uplink with its tone, Doppler corrected. |
@@ -99,7 +101,7 @@ Everything WaveX adds to the Baofeng UV-32, as of firmware 9.3. Website: [wavexr
 ## Transmit
 
 - Only while the talk button is held, only on: 144–148 MHz, 222–225 MHz (experimental), 420–450 MHz, GMRS 1–7 and 15–22, and the GMRS repeater inputs 467.550–467.725 MHz.
-- Low, Mid or High power (Settings → TX power) from the radio's own factory calibration, as on the original firmware (the factory's default values if it can't be read); GMRS channels 1–7 always use Low. 3-minute limit per press; the screen counts down the time left.
+- Low, Mid or High power (Settings → TX power) from the radio's own factory calibration, as on the original firmware (the factory's default values if it can't be read); GMRS channels 1–7 always use Low. Side A and side B each keep their own (9.4). 3-minute limit per press; the screen counts down the time left.
 - Checked on the frequency actually transmitted (after offsets), so an offset can't take you out of band.
 
 ## Apps (OK on the home screen)

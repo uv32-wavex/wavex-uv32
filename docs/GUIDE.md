@@ -1,6 +1,6 @@
 # Using WaveX on the UV-32
 
-For WaveX 9.3 on the Baofeng UV-32. What each key does, how to switch between channels, the VFO, sides A and B and the FM radio, every app and setting, and what to do when something does not work. Every screen here is the real firmware. You can try the keys in the [emulator](https://wavexradio.com/try) first. This guide is also on the website: [wavexradio.com/guide](https://wavexradio.com/guide).
+For WaveX 9.4 on the Baofeng UV-32. What each key does, how to switch between channels, the VFO, sides A and B and the FM radio, every app and setting, and what to do when something does not work. Every screen here is the real firmware. You can try the keys in the [emulator](https://wavexradio.com/try) first. This guide is also on the website: [wavexradio.com/guide](https://wavexradio.com/guide).
 
 **Contents:** [The keys](#keys) · [The home screen](#home) · [How do I ...](#howto) · [Channels, zones and the VFO](#channels) · [Scanning](#scan) · [Sides A and B, dual watch](#ab) · [Talking](#talk) · [FM broadcast radio](#fm) · [The apps](#apps) · [Settings](#settings) · [The PC pages](#pc) · [Troubleshooting](#trouble)
 
@@ -74,12 +74,12 @@ The holds of <kbd>&#35;</kbd>, <kbd>Back</kbd>, <kbd>P1</kbd> and <kbd>P2</kbd> 
 | Change the squelch | <kbd>P1</kbd> lower, <kbd>P2</kbd> higher. |
 | Monitor (open the squelch) | Hold the lower side key (MON); again to stop. Or Settings \> Monitor = On. |
 | Lock the keys | Hold <kbd>&#42;</kbd>. Hold it again to unlock. |
-| Change transmit power | Hold <kbd>P2</kbd>: Low, Mid, High. Or Settings \> TX power. |
+| Change transmit power | Hold <kbd>P2</kbd>: Low, Mid, High. Or Settings \> Channel \> TX power. Side A and side B each keep their own (9.4). |
 | Listen to FM broadcast radio | Press the lower side key. Press it again to leave. |
 | Open the apps | <kbd>OK</kbd>. |
 | Open Settings | <kbd>OK</kbd>, then <kbd>Down</kbd> to the row of four icons at the bottom, <kbd>P2</kbd> to the gear (SETUP), <kbd>OK</kbd>. |
 | Turn dual watch on or off | Hold <kbd>P1</kbd>, or the DUAL app. |
-| Set a repeater offset | Hold <kbd>&#35;</kbd>, type the offset in kHz, <kbd>Up</kbd> for +, <kbd>Down</kbd> for -, <kbd>OK</kbd> saves. |
+| Set a repeater offset | Hold <kbd>&#35;</kbd>, type the offset in kHz, <kbd>Up</kbd> for +, <kbd>Down</kbd> for -, <kbd>OK</kbd> saves. <kbd>0</kbd> is Off, <kbd>&#35;</kbd> is automatic. |
 | Set a CTCSS tone or DCS code | Settings \> FM \> CTCSS or DCS: on the VFO it sets the VFO, on a channel it opens that channel's editor on the tone. |
 | Listen on a repeater's input | Hold <kbd>Back</kbd> (reverse). Again to stop. |
 | Change the VFO step | Press <kbd>Back</kbd> on the VFO. |
@@ -94,7 +94,7 @@ The holds of <kbd>&#35;</kbd>, <kbd>Back</kbd>, <kbd>P1</kbd> and <kbd>P2</kbd> 
 <tr><td align="center" valign="top" width="220"><img src="guide/editor.png" width="200" alt="Edit channel (new in 9.2)."><br><sub>Edit channel (new in 9.2).</sub></td><td align="center" valign="top" width="220"><img src="guide/zones.png" width="200" alt="Zones on the radio (new in 9.2)."><br><sub>Zones on the radio (new in 9.2).</sub></td></tr>
 </table>
 
-**Channels.** WaveX starts with a short built-in list (calling frequencies, GMRS, MURS, weather and a few more). Your own list of up to 990 channels goes on from the [channel editor](https://wavexradio.com/channels) or [My radio](https://wavexradio.com/radio) over the cable, from a CHIRP export or a list you make there. It stays through firmware updates.
+**Channels.** WaveX starts with a short built-in list (calling frequencies, GMRS, MURS, weather and a few more). Your own list of up to 1000 channels goes on from the [WaveX CPS](https://wavexradio.com/uv32/cps/) over the cable or Bluetooth, or from [CHIRP](https://wavexradio.com/uv32/cps/#Chirp) with our driver. It stays through firmware updates.
 
 **Zones.** A channel can be in one of 15 zones. The channel menu shows one zone at a time, or all channels; the ZONES app makes and fills them ([Zones](#zones)).
 
@@ -187,7 +187,7 @@ Hold <kbd>PTT</kbd> and talk; let go to listen. The name line turns red and show
 > You need the licence for the band you transmit on: an amateur licence for the ham bands, a GMRS licence for GMRS.
 
 - **Power**: hold <kbd>P2</kbd> or Settings \> TX power: Low, Mid, High. GMRS 1-7 always use Low, and so does a nearly empty battery.
-- **Repeater offset**: hold <kbd>&#35;</kbd>. Type the offset in kHz (600, 5000), <kbd>Up</kbd> = +, <kbd>Down</kbd> = -, <kbd>OK</kbd> saves, <kbd>&#35;</kbd> goes back to the list's value (on the VFO: automatic), <kbd>Back</kbd> deletes a digit or leaves. The screen shows the receive and transmit frequency. Each channel keeps its own offset; on the VFO, with nothing typed, the band plan sets it (2 m: 600 kHz, 440-445 MHz: +5 MHz).
+- **Repeater offset**: hold <kbd>&#35;</kbd>. Type the offset in kHz (600, 5000), <kbd>Up</kbd> = +, <kbd>Down</kbd> = -, <kbd>OK</kbd> saves, <kbd>&#35;</kbd> goes back to the list's value (on the VFO: automatic), <kbd>Back</kbd> deletes a digit or leaves; with 0 typed it keeps Off (9.4). The screen shows the receive and transmit frequency. Each channel keeps its own offset; on the VFO, with nothing typed, the band plan sets it (2 m: 600 kHz, 440-445 MHz: +5 MHz). To talk straight to another radio on 440-445 MHz, set it to Off.
 - **CTCSS and DCS**: Settings \> FM \> CTCSS or DCS. Receive (the squelch opens only for that tone or code) and Transmit are separate rows. <kbd>OK</kbd>, <kbd>P1</kbd> and <kbd>P2</kbd> change, <kbd>&#35;</kbd> turns it off, digits type it: <kbd>8</kbd><kbd>8</kbd><kbd>5</kbd> is 88.5, <kbd>1</kbd><kbd>0</kbd><kbd>0</kbd><kbd>0</kbd> is 100.0, a DCS code by its three digits. On the DCS page <kbd>&#42;</kbd> switches normal and inverted codes. On a channel the page shows the channel's own, and a key on either row opens its editor there; **Ch squelch** says whether channels listen for theirs. **Auto detect** measures the tone a repeater sends.
 - **1750 Hz**: Settings \> 1750 Hz = On sends a half-second 1750 Hz tone at the start of each transmission.
 - **DTMF**: while you hold <kbd>PTT</kbd>, <kbd>0</kbd>-<kbd>9</kbd>, <kbd>&#42;</kbd> and <kbd>&#35;</kbd> send their tones. The DTMF app sends a whole string.
@@ -409,7 +409,7 @@ Both keep going when you leave. The timer rings on any screen; any key stops it.
 - **Morse**: practice by ear. <kbd>OK</kbd> plays five letters and then shows them; <kbd>&#35;</kbd> plays your APRS call sign; <kbd>&#42;</kbd> the speed. Nothing is transmitted.
 - **Registers**: the radio chip's registers, read only. <kbd>Up</kbd> / <kbd>Down</kbd>: eight at a time.
 - **Radio check**: with the cable in, it sends a hardware report to the [Radio check](https://wavexradio.com/check) page.
-- **Website link**: connects to [My radio](https://wavexradio.com/radio) over the cable.
+- **Website link**: connects to the [WaveX CPS](https://wavexradio.com/uv32/cps/) over the cable.
 
 ### TEXT
 
@@ -457,7 +457,7 @@ In a group, <kbd>Up</kbd> / <kbd>Down</kbd> (or the knob) pick a row; <kbd>OK</k
 | GPS | App only (on while a GPS app is open) or Always. |
 | Zone | Your time zone (US zones switch daylight saving by themselves). |
 | Units | mi and mph, or km and km/h: the GPS line, the GPS app, repeaters nearby, waypoints, positions in messages. |
-| Saver | Battery saver: after ten quiet seconds the receiver naps between short looks. The start of a call can be cut. |
+| Saver | Battery saver: after ten quiet seconds the receiver naps between short looks, and the processor sleeps with it (9.4). The start of a call can be cut, by up to about 0.7 seconds after two quiet minutes. |
 | Prio | Makes the channel you are on the priority channel for scans, or Off. |
 | CTCSS, DCS | Their own pages: the VFO's receive and transmit tone or code, Ch squelch, Auto detect. |
 | Light | How long the screen stays lit: 15 s, 30 s, 60 s, Always. |
@@ -497,14 +497,16 @@ In a group, <kbd>Up</kbd> / <kbd>Down</kbd> (or the knob) pick a row; <kbd>OK</k
 
 ## The PC pages
 
-These pages on wavexradio.com talk to the radio. You need the programming cable (the Baofeng two-pin K-plug USB cable, the one CHIRP uses), and Chrome or Edge on a computer. Close CHIRP first. Turn the radio on normally and leave it on the home screen: it answers the website by itself. The speaker is silent while the cable is in. On an Android phone, Chrome can use Bluetooth instead (Settings \> Bluetooth on).
+These pages on wavexradio.com talk to the radio. You need the programming cable (the Baofeng two-pin K-plug USB cable, the one CHIRP uses), and Chrome or Edge on a computer. Close CHIRP first. Turn the radio on normally and leave it on the home screen: it answers the website by itself. While a page or CHIRP reads or writes, the radio shows what is going over and how far it is (9.4). The speaker is silent while the cable is in. On an Android phone, Chrome can use Bluetooth instead (Settings \> Bluetooth on).
 
 | Page | What it is for |
 |---|---||
 | [Web flasher](https://wavexradio.com/flash) | Install or update WaveX. See the [install guide](https://wavexradio.com/install). |
 | [Build your radio](https://wavexradio.com/build) | Choose the apps and the transmit range of your build. |
-| [Channel editor](https://wavexradio.com/channels) | Make or import a channel list (CHIRP CSV) and send it to the radio. |
-| [My radio](https://wavexradio.com/radio) | What is on the radio, the channel list read back, the Heard log, a backup of the memory chip. |
+| [**WaveX CPS**](https://wavexradio.com/uv32/cps/) | Everything on the radio in one place: channels and zones, repeaters, satellites, Studio, backups and undo. Start here. |
+| [CHIRP](https://wavexradio.com/uv32/cps/#Chirp) | Our CHIRP driver and the steps. |
+| [Channel editor](https://wavexradio.com/uv32/channels) (classic) | Make or import a channel list (CHIRP CSV) and send it to the radio. |
+| [My radio](https://wavexradio.com/uv32/radio) (classic) | What is on the radio, the channel list read back, the Heard log, a backup of the memory chip. |
 | [Repeaters](https://wavexradio.com/repeaters) | Send a repeater list for REPEAT. |
 | [Satellites](https://wavexradio.com/satellites) | Send satellite passes for SAT. |
 | [Studio](https://wavexradio.com/studio) | Start-up picture, colours, sounds, call sign, side keys. |
