@@ -1,5 +1,14 @@
 # Changelog
 
+## 9.4
+- **A new WaveX CPS for the UV-32:** channels, zones, repeaters, satellites, Studio with a live radio beside it, backups and undo on one page, by cable or Bluetooth: [wavexradio.com/uv32/cps](https://wavexradio.com/uv32/cps/). The older pages stay.
+- **CHIRP:** a driver of our own, [`chirp/wavex_uv32.py`](chirp/wavex_uv32.py). It reads and writes channels, tones and zone names on WaveX 9.0 and newer. [How to use it](https://wavexradio.com/uv32/cps/#Chirp).
+- **The radio shows what the computer does:** the icon and name of what is read or written, a bar with percent, and a last page when it is done. New command `P` on the link (docs/HARDWARE.md); older pages and radios keep working without it.
+- **Each side has its own transmit power (#205),** also after power off. LO, MID or HI no longer leaves a part of itself on the screen when a channel without it follows.
+- **Saver (#172):** the processor sleeps while the radio chip naps, and after about two quiet minutes the naps are twice as long. The start of a call can be cut by up to about 0.7 s then. The gain in battery life is not measured yet.
+- **Offset page:** Back keeps a typed Off (0), as OK does.
+- Settings saved by 9.4 are not read by 9.3: going back to 9.3 starts with its default settings. Channels, zones and offsets stay.
+
 ## 9.3
 - **Dual watch stays on the side you pick (#195, #181).** `*` swaps and the radio stays there. A look at the other side skips the first readings after the hop and needs the radio chip's own squelch decision several times in a row, so noise no longer flips the sides. A call on the other side still takes the radio there; about 5 seconds after it ends the radio goes back. Any key there makes that side the one in use. A side that shows a carrier without its tone is left alone until it is quiet.
 - **Settings → FM → CTCSS / DCS on a channel (#175)** shows the channel's own tones, and a key on Receive or Transmit opens the channel editor on that row. Up to 9.2 these rows set the VFO only, so nothing changed on the channel. The rows in Settings → FM say On when the channel has a tone or code. The transmit tone is written again once the transmitter is on.
